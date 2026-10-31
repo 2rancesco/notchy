@@ -8,6 +8,12 @@ and calibration.
 
 Requires Android 11+ (minSdk 30).
 
+## Download
+
+**[⬇ Download the latest APK](https://github.com/anishumar/notchy/releases/latest/download/notchy.apk)**
+
+Every push to `main` rebuilds it (see [Actions](https://github.com/anishumar/notchy/actions)). Open the file on your phone to install. You may need to allow installs from your browser or file manager.
+
 ## Build & install
 
 ```sh
