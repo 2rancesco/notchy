@@ -1,0 +1,925 @@
+package com.notchy.app.island
+
+import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
+import android.view.GestureDetector
+import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.core.graphics.ColorUtils
+import com.notchy.app.shelf.Shelf
+import androidx.dynamicanimation.animation.DynamicAnimation
+import androidx.dynamicanimation.animation.FloatValueHolder
+import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.dynamicanimation.animation.SpringForce
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * The island: a black pill that morphs between idle, compact and expanded shapes with spring
+ * physics, plus a detached "minimal" bubble when a second activity is running. Modelled on
+ * Apple's Live Activity guidelines:
+ * - tap opens the app; touch and hold expands;
+ * - compact content hugs the camera and the pill is only as wide as its content;
+ * - with two activities, the first stays attached on the leading side and the second
+ *   detaches into a bubble;
+ * - alerting updates briefly show the expanded presentation.
+ *
+ * Everything is laid out and drawn in *screen* coordinates, in a fixed, non-touchable window
+ * at the top-left of the screen. Touches arrive through [dispatchScreenTouch] from a separate
+ * touch window that the [Host] keeps over the island.
+ */
+@SuppressLint("ViewConstructor")
+class IslandView(context: Context, private val host: Host) : FrameLayout(context) {
+
+    interface Host {
+        /** The touch window should now cover [bounds] (screen coordinates). */
+        fun onWindowBoundsChanged(bounds: Rect, touchable: Boolean, watchOutside: Boolean)
+
+        /** The user wants to open the app behind [content]. */
+        fun onOpen(content: IslandContent)
+
+        /** The user pressed one of an activity's action buttons. */
+        fun onAction(intent: PendingIntent)
+
+        fun onControl(action: IslandContent.Controls.Action)
+
+        /** Long-press on the empty island, or double tap: show quick controls and the shelf. */
+        fun onIdleLongPress()
+
+        /** Swipe down on the empty island: it sits on the status bar, so open the shade. */
+        fun onOpenShade()
+
+        fun onSendReply(peek: IslandContent.Peek, text: String)
+
+        /** The island needs keyboard focus (while typing a reply) or should give it back. */
+        fun setKeyboardFocus(focused: Boolean)
+
+        fun onShelfOpen(item: Shelf.Item)
+
+        /** Start dragging [item] out of the island; [tile] draws the drag shadow. */
+        fun onShelfDrag(item: Shelf.Item, tile: View)
+
+        fun onShelfRemove(item: Shelf.Item)
+
+        fun onShelfClear()
+    }
+
+    private enum class Mode { HIDDEN, IDLE, COMPACT, EXPANDED }
+
+    /** Where the compact pill and the bubble go, in screen x coordinates. */
+    private data class Arrangement(
+        val left: Float,
+        val right: Float,
+        val leadingWidth: Float,
+        val trailingWidth: Float,
+        val bubbleLeft: Float,
+        val bubbleWidth: Float,
+        /** The trailing content moved to the camera's left, after the leading content. */
+        val trailingOnLeft: Boolean = false,
+    )
+
+    private val renderer: IslandRenderer = IslandRenderer(
+        context,
+        object : IslandRenderer.Callbacks {
+            override fun onAction(intent: PendingIntent) = host.onAction(intent)
+
+            override fun onControl(action: IslandContent.Controls.Action) {
+                IslandStore.extendTransient()
+                host.onControl(action)
+            }
+
+            override fun onSendReply(peek: IslandContent.Peek, text: String) {
+                host.onSendReply(peek, text)
+                // Show "Sent" for a moment, then get out of the way.
+                IslandStore.pinTransient(true)
+                refresh()
+                postDelayed({ IslandStore.dismissTransient() }, SENT_MS)
+            }
+
+            override fun onComposeChanged(composing: Boolean) {
+                host.setKeyboardFocus(composing)
+                IslandStore.pinTransient(composing)
+                if (composing) removeCallbacks(autoCollapse) else scheduleAutoCollapse()
+                refresh()
+            }
+
+            override fun onShelfOpen(item: Shelf.Item) {
+                IslandStore.dismissTransient()
+                host.onShelfOpen(item)
+            }
+
+            override fun onShelfDrag(item: Shelf.Item, tile: View) = host.onShelfDrag(item, tile)
+
+            override fun onShelfRemove(item: Shelf.Item) {
+                IslandStore.extendTransient()
+                host.onShelfRemove(item)
+            }
+
+            override fun onShelfClear() {
+                IslandStore.dismissTransient()
+                host.onShelfClear()
+            }
+        },
+    )
+    private val leadingSlot = FrameLayout(context)
+    private val trailingSlot = FrameLayout(context)
+    private val bubbleSlot = FrameLayout(context)
+    private val expandedSlot = FrameLayout(context)
+
+    private var geometry: NotchGeometry? = null
+    private var primary: IslandContent? = null
+    private var secondary: IslandContent? = null
+    private var alertKey: String? = null
+    private var mode = Mode.HIDDEN
+    private var arrangement: Arrangement? = null
+    private var showingBubble = false
+
+    /** Key of the activity the user expanded with touch and hold. */
+    private var expandedKey: String? = null
+
+    /**
+     * While a card stays open for the same content, it may grow but never shrinks. Updates
+     * such as a track change can briefly lay out shorter, and the pill shouldn't bob with them.
+     */
+    private var expandedHeightFloor = 0f
+    private var floorKey: String? = null
+
+    /** True while the island should get out of the way (fullscreen, excluded app, ...). */
+    var suppressed = false
+        set(value) {
+            if (field == value) return
+            field = value
+            refresh()
+        }
+
+    /** Room left by the status bar icons; the compact island tries to stay within it. */
+    var freeSpan: FreeSpan? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            if (mode == Mode.COMPACT) refresh()
+        }
+
+    var showIdlePill = false
+        set(value) {
+            if (field == value) return
+            field = value
+            refresh()
+        }
+
+    // Animated shapes, in screen coordinates.
+    private val centerX = FloatValueHolder()
+    private val width = FloatValueHolder()
+    private val height = FloatValueHolder()
+    private val pillAlpha = FloatValueHolder()
+    private val bubbleLeft = FloatValueHolder()
+    private val bubbleWidth = FloatValueHolder()
+    private val bubbleAlpha = FloatValueHolder()
+    private val topY = FloatValueHolder()
+    private val holders = listOf(centerX, width, height, pillAlpha, bubbleLeft, bubbleWidth, bubbleAlpha, topY)
+    private val springs = holders.map { holder ->
+        SpringAnimation(holder).apply {
+            spring = SpringForce()
+            if (holder === pillAlpha || holder === bubbleAlpha) {
+                setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_ALPHA)
+            }
+            addUpdateListener { _, _, _ -> invalidate() }
+            addEndListener { _, _, _, _ -> onSpringEnd() }
+        }
+    }
+
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+    private val keyLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val pillPath = Path()
+    private val bubblePath = Path()
+    private val pillRect = RectF()
+    private val bubbleRect = RectF()
+    private val location = IntArray(2)
+
+    private val autoCollapse: Runnable = Runnable { if (!renderer.isComposing) collapse() }
+
+    private var touchingBubble = false
+
+    private val tapDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: MotionEvent) = true
+
+        // Confirmed (not just "up") so a double tap doesn't also open the app.
+        override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+            onTap()
+            return true
+        }
+
+        /** Double tap on the compact island: quick controls and the shelf, whatever's showing. */
+        override fun onDoubleTap(e: MotionEvent): Boolean {
+            if (mode != Mode.COMPACT) return false
+            performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            host.onIdleLongPress()
+            return true
+        }
+
+        override fun onLongPress(e: MotionEvent) = onLongPress()
+    })
+
+    private val bubbleDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: MotionEvent) = true
+        override fun onSingleTapUp(e: MotionEvent): Boolean {
+            secondary?.let(::open)
+            return true
+        }
+
+        override fun onLongPress(e: MotionEvent) {
+            val s = secondary ?: return
+            if (renderer.canExpand(s)) {
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                expand(s.key)
+            }
+        }
+    })
+
+    private val idleDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: MotionEvent) = true
+        override fun onLongPress(e: MotionEvent) {
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            host.onIdleLongPress()
+        }
+
+        override fun onDoubleTap(e: MotionEvent): Boolean {
+            performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            host.onIdleLongPress()
+            return true
+        }
+
+        override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+            if (velocityY > dp(300f) && velocityY > abs(velocityX)) host.onOpenShade()
+            return true
+        }
+    })
+
+    private val swipeDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+            if (abs(velocityX) > abs(velocityY) * 1.5f && abs(velocityX) > dp(400f)) {
+                return onSwipeSideways(towardsLeft = velocityX < 0)
+            }
+            if (abs(velocityY) < abs(velocityX) * 1.5f || abs(velocityY) < dp(400f)) return false
+            if (velocityY < 0) onSwipeUp() else onSwipeDown()
+            return true
+        }
+    })
+
+    init {
+        clipChildren = false
+        // The padding clip is applied after dispatchDraw's screen-space translate, so it would
+        // clip to the wrong region whenever the window isn't at the left edge.
+        clipToPadding = false
+        listOf(leadingSlot, trailingSlot, bubbleSlot, expandedSlot).forEach {
+            it.alpha = 0f
+            addView(it)
+        }
+        expandedSlot.visibility = View.INVISIBLE
+        keyLinePaint.strokeWidth = dp(1f)
+    }
+
+    fun setGeometry(g: NotchGeometry) {
+        // First layout, or a rotation (the camera moved to another edge): start collapsed into
+        // the camera so the island grows out of it rather than flying across the screen.
+        val restart = geometry?.isPortrait != g.isPortrait
+        geometry = g
+        if (restart) {
+            springs.forEach { it.cancel() }
+            centerX.value = g.anchorX
+            width.value = g.cameraGap
+            height.value = g.compactHeight * 0.8f
+            topY.value = g.cameraY - g.compactHeight * 0.4f
+            pillAlpha.value = 0f
+            bubbleLeft.value = g.anchorX
+            bubbleWidth.value = g.compactHeight
+            bubbleAlpha.value = 0f
+        }
+        rebind()
+        refresh()
+    }
+
+    fun setSnapshot(snapshot: IslandStore.Snapshot) {
+        val keys = setOfNotNull(snapshot.primary?.key, snapshot.secondary?.key)
+        if (expandedKey != null && expandedKey !in keys) {
+            expandedKey = null
+            removeCallbacks(autoCollapse)
+        }
+        if (snapshot.primary?.key != primary?.key && renderer.isComposing) renderer.cancelCompose()
+        primary = snapshot.primary
+        secondary = snapshot.secondary
+        alertKey = snapshot.alertKey
+        renderer.queuedPeeks = snapshot.queuedPeeks
+        rebind()
+        refresh()
+    }
+
+    private fun rebind() {
+        val g = geometry ?: return
+        val m = g.expandedMargin.toInt()
+        expandedSlot.setPadding(m, m, m, m)
+        // With nothing to show, keep the old views so they fade out with the shrinking pill.
+        val p = primary ?: return
+        val compact = renderer.bindCompact(p, g)
+        leadingSlot.show(compact.leading)
+        // With a second activity, the first uses the minimal presentation: leading side only.
+        trailingSlot.show(if (secondary != null) null else compact.trailing)
+        secondary?.let { bubbleSlot.show(renderer.bindMinimal(it, g)) }
+    }
+
+    private fun FrameLayout.show(child: View?) {
+        if (child != null && child.parent === this && childCount == 1) return
+        removeAllViews()
+        if (child != null) {
+            (child.parent as? ViewGroup)?.removeView(child)
+            addView(child)
+        }
+    }
+
+    /** The content shown expanded right now, if any. */
+    private fun expandedContent(): IslandContent? {
+        val p = primary
+        if (p is IslandContent.Peek && !p.compact) return p
+        if (p is IslandContent.Controls) return p
+        val key = expandedKey ?: alertKey ?: return null
+        return listOfNotNull(p, secondary).firstOrNull { it.key == key && renderer.canExpand(it) }
+    }
+
+    private fun resolveMode(): Mode {
+        val g = geometry ?: return Mode.HIDDEN
+        return when {
+            suppressed || (!g.isPortrait && !g.hasCutout) -> Mode.HIDDEN
+            primary == null -> Mode.IDLE
+            expandedContent() != null -> Mode.EXPANDED
+            else -> Mode.COMPACT
+        }
+    }
+
+    // --- Layout ------------------------------------------------------------------------------
+
+    private fun widthOf(view: View?): Float {
+        view ?: return 0f
+        val lp = view.layoutParams
+        if (lp != null && lp.width > 0) return lp.width.toFloat()
+        view.measure(UNSPECIFIED, UNSPECIFIED)
+        // Room for one more digit, so a timer going from 9:59 to 10:00 doesn't clip.
+        val slack = (view as? TextView)?.textSize?.times(0.6f) ?: 0f
+        return view.measuredWidth + slack
+    }
+
+    /**
+     * Apple: "Keep content as narrow as possible and ensure it's snug against the camera",
+     * with similarly sized leading and trailing views, and "try not to obscure key
+     * information in the status bar". So the pill is sized from its content, within the room
+     * the status bar icons leave ([freeSpan]):
+     * 1. balanced: both sides as wide as the wider one, when that fits;
+     * 2. unbalanced: each side only as wide as its own content;
+     * 3. shortened: trailing text with shortened units and slightly smaller type;
+     * 4. one side: both views on the camera's left, when only that side has room;
+     * 5. leading only: the trailing side is dropped and the pill rounds off at the camera.
+     */
+    private fun arrange(g: NotchGeometry): Arrangement {
+        val h = g.compactHeight
+        val innerHalf = g.cameraGap / 2 + g.cameraSpacing
+        val iconGap = dp(4f)
+        val leftLimit = (freeSpan?.left ?: 0f) + iconGap
+        val rightLimit = (freeSpan?.right ?: g.screenWidth.toFloat()) - iconGap
+        val roomLeft = g.anchorX - innerHalf - g.capPadding - leftLimit
+        val roomRight = rightLimit - (g.anchorX + innerHalf + g.capPadding)
+
+        renderer.resetTrailingFit()
+        val leadingView = leadingSlot.getChildAt(0)
+        val trailingView = trailingSlot.getChildAt(0)
+        val leading = widthOf(leadingView)
+        val trailing = widthOf(trailingView)
+        val minimal = secondary != null
+
+        val leadingWidth: Float
+        var trailingWidth: Float
+        var trailingOnLeft = false
+        if (minimal || trailingView == null) {
+            // Leading content only (minimal presentation, or an icon-only moment like unlock):
+            // balanced if there's room, otherwise round off at the camera.
+            val side = leading.takeIf { it > 0f } ?: (h * 0.5f)
+            leadingWidth = side
+            trailingWidth = if (!minimal && side <= roomRight) side else 0f
+        } else if (max(leading, trailing) <= min(roomLeft, roomRight)) {
+            leadingWidth = max(leading, trailing)
+            trailingWidth = leadingWidth
+        } else {
+            leadingWidth = leading
+            trailingWidth = when {
+                trailing <= roomRight -> trailing
+                else -> renderer.fitTrailing(trailingView, roomRight, ::widthOf) ?: 0f
+            }
+            if (trailingWidth == 0f) {
+                val roomBeside = roomLeft - leading - g.cameraSpacing
+                trailingWidth = when {
+                    trailing <= roomBeside -> trailing
+                    else -> renderer.fitTrailing(trailingView, roomBeside, ::widthOf) ?: 0f
+                }
+                trailingOnLeft = trailingWidth > 0f
+            }
+        }
+
+        val besideWidth = if (trailingOnLeft) trailingWidth + g.cameraSpacing else 0f
+        var left = g.anchorX - innerHalf - besideWidth - leadingWidth - g.capPadding
+        var right = if (trailingWidth > 0f && !trailingOnLeft) {
+            g.anchorX + innerHalf + trailingWidth + g.capPadding
+        } else {
+            // The trailing end rounds off around the camera itself.
+            g.anchorX + max(h / 2, innerHalf)
+        }
+
+        val bubbleWidth = max(h, widthOf(bubbleSlot.getChildAt(0)) + 2 * g.capPadding)
+        // Keep everything on screen, shifting as a unit if the camera sits near an edge.
+        val margin = dp(6f)
+        val shift = when {
+            left < margin -> margin - left
+            right > g.screenWidth - margin -> g.screenWidth - margin - right
+            else -> 0f
+        }
+        left += shift
+        right += shift
+        // The bubble goes right of the island if the status bar leaves room, otherwise left,
+        // where it covers notification icons rather than the clock, signal or battery.
+        val bubbleRight = right + g.bubbleGap
+        val bubbleLeft = if (bubbleRight + bubbleWidth <= rightLimit) bubbleRight else left - g.bubbleGap - bubbleWidth
+        return Arrangement(
+            left, right, leadingWidth, trailingWidth, bubbleLeft.coerceAtLeast(margin), bubbleWidth, trailingOnLeft,
+        )
+    }
+
+    /** Target pill shape for [mode]: centre x, width, height, alpha. */
+    /** Target shape for [mode]: centre x, width, height, alpha, top. */
+    private fun target(mode: Mode, g: NotchGeometry): FloatArray {
+        if (!g.isPortrait && mode != Mode.EXPANDED) return landscapeTarget(mode, g)
+        val shape = when (mode) {
+            Mode.HIDDEN -> floatArrayOf(g.anchorX, g.cameraGap, g.compactHeight * 0.8f, 0f)
+            Mode.IDLE -> if (showIdlePill) {
+                floatArrayOf(g.clampCenter(g.idleWidth), g.idleWidth, g.compactHeight, 1f)
+            } else {
+                floatArrayOf(g.anchorX, g.cameraGap, g.compactHeight * 0.8f, 0f)
+            }
+
+            Mode.COMPACT -> {
+                val a = arrangement ?: arrange(g)
+                floatArrayOf((a.left + a.right) / 2, a.right - a.left, g.compactHeight, 1f)
+            }
+
+            Mode.EXPANDED -> {
+                measureExpanded(g)
+                val h = maxOf(expandedSlot.measuredHeight.toFloat(), g.compactHeight * 2, expandedHeightFloor)
+                floatArrayOf(g.screenWidth / 2f, g.expandedWidth, h, 1f)
+            }
+        }
+        return shape + (if (mode == Mode.EXPANDED) g.expandedTop else g.top)
+    }
+
+    /**
+     * Landscape (Apple's limited width): a capsule rounded around the camera on the side edge,
+     * running downwards to hold the leading view under the camera.
+     */
+    private fun landscapeTarget(mode: Mode, g: NotchGeometry): FloatArray {
+        val t = g.compactHeight
+        return when (mode) {
+            Mode.COMPACT -> {
+                val top = g.cameraY - t / 2
+                val bottom = g.cameraY + g.cameraGap / 2 + g.cameraSpacing + g.compactIconSize + g.capPadding
+                floatArrayOf(g.anchorX, t, bottom - top, 1f, top)
+            }
+
+            Mode.IDLE -> if (showIdlePill) {
+                floatArrayOf(g.anchorX, t, t, 1f, g.cameraY - t / 2)
+            } else {
+                floatArrayOf(g.anchorX, t * 0.8f, t * 0.8f, 0f, g.cameraY - t * 0.4f)
+            }
+
+            else -> floatArrayOf(g.anchorX, t * 0.8f, t * 0.8f, 0f, g.cameraY - t * 0.4f)
+        }
+    }
+
+    private fun refresh() {
+        val g = geometry ?: return
+        val previous = mode
+        mode = resolveMode()
+
+        val expanded = expandedContent().takeIf { mode == Mode.EXPANDED }
+        if (expanded != null) expandedSlot.show(renderer.bindExpanded(expanded, g))
+        if (expanded?.key != floorKey) {
+            floorKey = expanded?.key
+            expandedHeightFloor = 0f
+        }
+        arrangement = arrange(g)
+        requestLayout()
+
+        val t = target(mode, g)
+        if (mode == Mode.EXPANDED) expandedHeightFloor = t[2]
+
+        val growing = mode.ordinal > previous.ordinal
+        // A hint of bounce when growing; none when shrinking, so the pill doesn't dip below
+        // its resting size.
+        springs.forEach { s ->
+            s.spring.stiffness = if (growing) 380f else 450f
+            s.spring.dampingRatio = if (growing) 0.82f else SpringForce.DAMPING_RATIO_NO_BOUNCY
+        }
+        springs[3].spring.dampingRatio = SpringForce.DAMPING_RATIO_NO_BOUNCY
+        springs[6].spring.dampingRatio = SpringForce.DAMPING_RATIO_NO_BOUNCY
+        springs[0].animateToFinalPosition(t[0])
+        springs[1].animateToFinalPosition(t[1])
+        springs[2].animateToFinalPosition(t[2])
+        springs[3].animateToFinalPosition(t[3])
+        springs[7].animateToFinalPosition(t[4])
+
+        // The bubble splits off whichever end of the pill it sits beside, and tucks back in.
+        val a = arrangement!!
+        val wasShowingBubble = showingBubble
+        showingBubble = mode == Mode.COMPACT && g.isPortrait && secondary != null && bubbleSlot.childCount > 0
+        val pillLeft = t[0] - t[1] / 2
+        val pillRight = t[0] + t[1] / 2
+        val tucked = if (a.bubbleLeft >= pillRight) pillRight - a.bubbleWidth else pillLeft
+        if (showingBubble && !wasShowingBubble) {
+            bubbleLeft.value = tucked
+            springs[4].cancel()
+        }
+        springs[4].animateToFinalPosition(if (showingBubble) a.bubbleLeft else tucked)
+        springs[5].animateToFinalPosition(a.bubbleWidth)
+        springs[6].animateToFinalPosition(if (showingBubble) 1f else 0f)
+
+        fadeContent(previous)
+        if (mode != previous && mode == Mode.EXPANDED && previous != Mode.HIDDEN) {
+            performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        }
+        updateWindow(animating = true)
+        invalidate()
+    }
+
+    private fun fadeContent(previous: Mode) {
+        val compactAlpha = if (mode == Mode.COMPACT) 1f else 0f
+        val expandedAlpha = if (mode == Mode.EXPANDED) 1f else 0f
+        // Content waits for the pill to start growing, but leaves immediately when shrinking.
+        listOf(leadingSlot, trailingSlot).forEach {
+            it.animate().alpha(compactAlpha)
+                .setStartDelay(if (compactAlpha > 0 && previous != Mode.COMPACT) 90 else 0)
+                .setDuration(if (compactAlpha > 0) 220 else 100)
+                .withEndAction(::releaseStaleViews)
+                .start()
+        }
+        bubbleSlot.animate().alpha(if (showingBubble) 1f else 0f)
+            .setStartDelay(if (showingBubble) 120 else 0)
+            .setDuration(if (showingBubble) 220 else 100)
+            .withEndAction(::releaseStaleViews)
+            .start()
+
+        val enteringExpanded = mode == Mode.EXPANDED && previous != Mode.EXPANDED
+        if (enteringExpanded) {
+            expandedSlot.scaleX = 0.92f
+            expandedSlot.scaleY = 0.92f
+        }
+        expandedSlot.pivotX = expandedSlot.width / 2f
+        expandedSlot.pivotY = 0f
+        // Invisible (not just transparent) when collapsed so its buttons can't catch taps.
+        if (expandedAlpha > 0) expandedSlot.visibility = View.VISIBLE
+        expandedSlot.animate().alpha(expandedAlpha).scaleX(1f).scaleY(1f)
+            .setStartDelay(if (enteringExpanded) 80 else 0)
+            .setDuration(if (expandedAlpha > 0) 260 else 90)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction { if (mode != Mode.EXPANDED) expandedSlot.visibility = View.INVISIBLE }
+            .start()
+    }
+
+    /** Once content has gone, drop leftover views so their animations stop. */
+    private fun releaseStaleViews() {
+        if (primary == null) {
+            leadingSlot.removeAllViews()
+            trailingSlot.removeAllViews()
+            expandedSlot.removeAllViews()
+        }
+        if (!showingBubble) bubbleSlot.removeAllViews()
+    }
+
+    private fun onSpringEnd() {
+        if (springs.none { it.isRunning }) updateWindow(animating = false)
+    }
+
+    private fun currentPill(out: RectF): RectF {
+        if (geometry == null) return out.apply { setEmpty() }
+        val w = width.value
+        out.set(centerX.value - w / 2, topY.value, centerX.value + w / 2, topY.value + height.value)
+        return out
+    }
+
+    private fun currentBubble(out: RectF): RectF {
+        val g = geometry ?: return out.apply { setEmpty() }
+        out.set(bubbleLeft.value, g.top, bubbleLeft.value + bubbleWidth.value, g.top + g.compactHeight)
+        return out
+    }
+
+    private fun updateWindow(animating: Boolean) {
+        val g = geometry ?: return
+        val t = target(mode, g)
+        val bounds = RectF(t[0] - t[1] / 2, t[4], t[0] + t[1] / 2, t[4] + t[2])
+        val a = arrangement
+        if (showingBubble && a != null) bounds.union(a.bubbleLeft, g.top, a.bubbleLeft + a.bubbleWidth, g.top + g.compactHeight)
+        if (animating) {
+            // Cover both where things are and where they're going, plus spring overshoot.
+            bounds.union(currentPill(RectF()))
+            if (bubbleAlpha.value > 0.01f) bounds.union(currentBubble(RectF()))
+            bounds.inset(-dp(12f), 0f)
+            bounds.bottom += dp(12f)
+        } else {
+            bounds.inset(-dp(2f), 0f)
+        }
+        if (!animating && mode == Mode.HIDDEN) bounds.set(g.anchorX, g.top, g.anchorX + 1, g.top + 1)
+        // The empty island stays touchable around the camera for long-press → controls.
+        if (!animating && mode == Mode.IDLE) {
+            val half = if (g.isPortrait) g.idleWidth / 2 else g.compactHeight / 2
+            bounds.set(g.anchorX - half, g.cameraY - g.compactHeight / 2, g.anchorX + half, g.cameraY + g.compactHeight / 2)
+        }
+        val rect = Rect(
+            floor(bounds.left).toInt().coerceAtLeast(0),
+            // In portrait, reaching the top edge lets taps right at the screen edge land too.
+            if (g.isPortrait) 0 else floor(bounds.top).toInt().coerceAtLeast(0),
+            ceil(bounds.right).toInt().coerceAtMost(g.screenWidth),
+            ceil(bounds.bottom).toInt(),
+        )
+        val touchable = mode != Mode.HIDDEN
+        host.onWindowBoundsChanged(rect, touchable, watchOutside = mode == Mode.EXPANDED)
+    }
+
+    private fun measureExpanded(g: NotchGeometry) {
+        expandedSlot.measure(
+            MeasureSpec.makeMeasureSpec(g.expandedWidth.toInt(), MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+        )
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec))
+        val g = geometry ?: return
+        val a = arrangement ?: return
+        if (!g.isPortrait) {
+            // Landscape capsule: just the leading view, under the camera.
+            val icon = exactly(g.compactIconSize)
+            leadingSlot.measure(icon, icon)
+            trailingSlot.measure(exactly(0f), exactly(0f))
+            bubbleSlot.measure(exactly(0f), exactly(0f))
+            measureExpanded(g)
+            return
+        }
+        val tall = exactly(g.compactHeight)
+        leadingSlot.measure(exactly(a.leadingWidth), tall)
+        trailingSlot.measure(exactly(a.trailingWidth), tall)
+        bubbleSlot.measure(exactly(a.bubbleWidth), tall)
+        measureExpanded(g)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        val g = geometry ?: return
+        val a = arrangement ?: return
+        val expandedLeft = ((g.screenWidth - g.expandedWidth) / 2).toInt()
+        val expandedTop = g.expandedTop.toInt()
+        expandedSlot.layout(expandedLeft, expandedTop, expandedLeft + expandedSlot.measuredWidth, expandedTop + expandedSlot.measuredHeight)
+        expandedSlot.pivotX = expandedSlot.measuredWidth / 2f
+        if (!g.isPortrait) {
+            val x = (g.anchorX - g.compactIconSize / 2).toInt()
+            val y = (g.cameraY + g.cameraGap / 2 + g.cameraSpacing).toInt()
+            leadingSlot.layout(x, y, x + leadingSlot.measuredWidth, y + leadingSlot.measuredHeight)
+            trailingSlot.layout(x, y, x, y)
+            bubbleSlot.layout(x, y, x, y)
+            return
+        }
+        val islandTop = g.top.toInt()
+        val leadingLeft = (a.left + g.capPadding).toInt()
+        leadingSlot.layout(leadingLeft, islandTop, leadingLeft + leadingSlot.measuredWidth, islandTop + leadingSlot.measuredHeight)
+        val trailingRight = if (a.trailingOnLeft) {
+            (g.anchorX - g.cameraGap / 2 - g.cameraSpacing).toInt() // Snug against the camera's left.
+        } else {
+            (a.right - g.capPadding).toInt()
+        }
+        trailingSlot.layout(trailingRight - trailingSlot.measuredWidth, islandTop, trailingRight, islandTop + trailingSlot.measuredHeight)
+        val bubbleX = a.bubbleLeft.toInt()
+        bubbleSlot.layout(bubbleX, islandTop, bubbleX + bubbleSlot.measuredWidth, islandTop + bubbleSlot.measuredHeight)
+    }
+
+    // --- Drawing -----------------------------------------------------------------------------
+
+    override fun dispatchDraw(canvas: Canvas) {
+        val g = geometry ?: return
+        getLocationOnScreen(location)
+        val save = canvas.save()
+        canvas.translate(-location[0].toFloat(), -location[1].toFloat())
+
+        val pillAlphaValue = pillAlpha.value.coerceIn(0f, 1f)
+        currentPill(pillRect)
+        val radius = min(min(pillRect.width(), pillRect.height()) / 2, max(g.expandedCornerRadius, g.compactHeight / 2))
+        pillPath.rewind()
+        pillPath.addRoundRect(pillRect, radius, radius, Path.Direction.CW)
+        drawShape(canvas, pillPath, pillAlphaValue, keyLineContent())
+
+        val bubbleAlphaValue = bubbleAlpha.value.coerceIn(0f, 1f)
+        currentBubble(bubbleRect)
+        bubblePath.rewind()
+        bubblePath.addRoundRect(bubbleRect, g.compactHeight / 2, g.compactHeight / 2, Path.Direction.CW)
+        drawShape(canvas, bubblePath, bubbleAlphaValue, secondary)
+
+        if (pillAlphaValue > 0.01f || bubbleAlphaValue > 0.01f) super.dispatchDraw(canvas)
+        canvas.restoreToCount(save)
+    }
+
+    private fun drawShape(canvas: Canvas, path: Path, alpha: Float, content: IslandContent?) {
+        if (alpha <= 0.01f) return
+        fillPaint.alpha = (alpha * 255).toInt()
+        canvas.drawPath(path, fillPaint)
+        // Apple: in dark surroundings, a key line in the content's colour separates the island
+        // from what's behind it.
+        if (isNightMode() && content != null) {
+            keyLinePaint.color = ColorUtils.setAlphaComponent(renderer.accentOf(content), (alpha * 110).toInt())
+            canvas.drawPath(path, keyLinePaint)
+        }
+    }
+
+    private fun keyLineContent() = if (mode == Mode.EXPANDED) expandedContent() else primary
+
+    /** Each slot is clipped to the shape it lives in. */
+    override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+        val save = canvas.save()
+        canvas.clipPath(if (child === bubbleSlot) bubblePath else pillPath)
+        val result = super.drawChild(canvas, child, drawingTime)
+        canvas.restoreToCount(save)
+        return result
+    }
+
+    private fun isNightMode() =
+        resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+
+    // --- Touch -------------------------------------------------------------------------------
+
+    /** Handles a touch from the touch window. [ev] is in screen coordinates. */
+    fun dispatchScreenTouch(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE) {
+            onOutsideTouch()
+            return true
+        }
+        if (mode == Mode.IDLE) return idleDetector.onTouchEvent(ev)
+        // Children are laid out in screen coordinates too, so no translation is needed.
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            touchingBubble = showingBubble && currentBubble(bubbleRect).contains(ev.x, ev.y)
+            if (!touchingBubble && !currentPill(pillRect).contains(ev.x, ev.y)) {
+                onOutsideTouch()
+                return false
+            }
+            // Touching an alert keeps it open, as if the user had expanded it.
+            if (expandedKey == null && alertKey != null && mode == Mode.EXPANDED) expandedKey = alertKey
+            if (primary is IslandContent.Controls || mode == Mode.EXPANDED && primary is IslandContent.Peek) {
+                IslandStore.extendTransient()
+            }
+            scheduleAutoCollapse()
+        }
+        if (touchingBubble) return bubbleDetector.onTouchEvent(ev)
+        swipeDetector.onTouchEvent(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent) = tapDetector.onTouchEvent(event)
+
+    /** Apple: tapping a Live Activity opens its app at the related details. */
+    private fun onTap() {
+        when (mode) {
+            Mode.COMPACT -> when (val p = primary) {
+                is IslandContent.Charging, is IslandContent.Status, is IslandContent.Device, IslandContent.Preview ->
+                    IslandStore.dismissTransient()
+                null -> Unit
+                else -> open(p)
+            }
+
+            Mode.EXPANDED -> expandedContent()?.let(::open)
+            else -> Unit
+        }
+    }
+
+    /** Apple: touch and hold shows the expanded presentation. */
+    private fun onLongPress() {
+        val p = primary ?: return
+        if (mode == Mode.COMPACT && renderer.canExpand(p)) {
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            expand(p.key)
+        }
+    }
+
+    private fun onSwipeDown() {
+        val p = primary ?: return
+        if (mode == Mode.COMPACT && renderer.canExpand(p)) expand(p.key)
+    }
+
+    /** On the compact music pill: swipe left for the next track, right for the previous one. */
+    private fun onSwipeSideways(towardsLeft: Boolean): Boolean {
+        val media = primary as? IslandContent.Media ?: return false
+        if (mode != Mode.COMPACT) return false
+        val controls = media.controller.transportControls
+        if (towardsLeft && media.canSkipNext) controls.skipToNext()
+        else if (!towardsLeft && media.canSkipPrevious) controls.skipToPrevious()
+        else return false
+        performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        // Nudge the content in the swipe direction and let it spring back.
+        val nudge = if (towardsLeft) -dp(10f) else dp(10f)
+        listOf(leadingSlot, trailingSlot).forEach { slot ->
+            slot.animate().translationX(nudge).setDuration(90).withEndAction {
+                slot.animate().translationX(0f).setInterpolator(OvershootInterpolator(2f)).setDuration(260).start()
+            }.start()
+        }
+        return true
+    }
+
+    private fun onSwipeUp() {
+        val p = primary
+        when {
+            renderer.isComposing -> renderer.cancelCompose()
+            p is IslandContent.Peek -> IslandStore.dismissAllPeeks()
+            p is IslandContent.Controls -> IslandStore.dismissTransient()
+            mode == Mode.EXPANDED -> collapse()
+            mode == Mode.COMPACT && p.isTransient() -> IslandStore.dismissTransient()
+        }
+    }
+
+    private fun onOutsideTouch() {
+        if (renderer.isComposing) renderer.cancelCompose()
+        when {
+            primary is IslandContent.Controls -> IslandStore.dismissTransient()
+            expandedKey != null || alertKey != null -> collapse()
+        }
+    }
+
+    private fun expand(key: String) {
+        expandedKey = key
+        // A peek being looked at (e.g. to reply) shouldn't time out underneath the user.
+        if (primary is IslandContent.Peek) IslandStore.extendTransient()
+        scheduleAutoCollapse()
+        refresh()
+    }
+
+    private fun collapse() {
+        removeCallbacks(autoCollapse)
+        expandedKey = null
+        if (alertKey != null) IslandStore.clearAlert() // Publishes a snapshot, which refreshes.
+        refresh()
+    }
+
+    private fun open(c: IslandContent) {
+        if (c.isTransient()) IslandStore.dismissTransient() else collapse()
+        host.onOpen(c)
+    }
+
+    private fun scheduleAutoCollapse() {
+        removeCallbacks(autoCollapse)
+        if (expandedKey != null) postDelayed(autoCollapse, AUTO_COLLAPSE_MS)
+    }
+
+    private fun IslandContent?.isTransient() = this is IslandContent.Peek || this is IslandContent.Charging ||
+        this is IslandContent.Status || this is IslandContent.Device || this is IslandContent.Controls ||
+        this == IslandContent.Preview
+
+    /** Back while typing a reply closes the reply box (the island has key focus then). */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && renderer.isComposing) {
+            if (event.action == KeyEvent.ACTION_UP) renderer.cancelCompose()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun exactly(size: Float) = MeasureSpec.makeMeasureSpec(size.toInt().coerceAtLeast(0), MeasureSpec.EXACTLY)
+
+    private fun dp(value: Float) = value * resources.displayMetrics.density
+
+    override fun onDetachedFromWindow() {
+        springs.forEach { it.cancel() }
+        removeCallbacks(autoCollapse)
+        super.onDetachedFromWindow()
+    }
+
+    private companion object {
+        const val AUTO_COLLAPSE_MS = 6_000L
+        const val SENT_MS = 1_200L
+        val UNSPECIFIED = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+    }
+}

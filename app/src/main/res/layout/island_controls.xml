@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quick controls and the drop shelf, opened by long-pressing the idle island. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/controlsRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <include
+            android:id="@+id/torch"
+            layout="@layout/island_control" />
+
+        <include
+            android:id="@+id/dnd"
+            layout="@layout/island_control" />
+
+        <include
+            android:id="@+id/screenshot"
+            layout="@layout/island_control" />
+
+        <include
+            android:id="@+id/lock"
+            layout="@layout/island_control" />
+    </LinearLayout>
+
+    <!-- Shown while something is dragged over the island. -->
+    <TextView
+        android:id="@+id/dropHint"
+        style="@style/IslandText.Title"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/island_drop_bg"
+        android:gravity="center"
+        android:text="@string/shelf_drop"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/shelfRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <HorizontalScrollView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/shelfItems"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <TextView
+            android:id="@+id/shelfClear"
+            style="@style/IslandText.Time"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/island_chip_bg"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="@string/shelf_clear" />
+    </LinearLayout>
+</LinearLayout>

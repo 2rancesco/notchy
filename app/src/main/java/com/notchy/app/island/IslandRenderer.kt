@@ -1,0 +1,992 @@
+package com.notchy.app.island
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
+import android.text.TextUtils
+import android.util.LruCache
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.view.animation.OvershootInterpolator
+import android.view.inputmethod.EditorInfo
+import android.widget.Chronometer
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.SeekBar
+import android.widget.TextView
+import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.scale
+import androidx.core.view.updateLayoutParams
+import com.notchy.app.R
+import com.notchy.app.shelf.Shelf
+import kotlin.math.abs
+import kotlin.math.max
+
+/**
+ * Creates and binds the views shown inside the island, following Apple's Live Activity
+ * presentations:
+ * - compact: a leading and a trailing view either side of the camera, read as one unit;
+ * - minimal: one small view, used for the detached bubble when two activities are active;
+ * - expanded: a card that wraps around the camera.
+ *
+ * Views are created once and rebound. Compact and minimal use separate instances so two
+ * activities of the same kind (e.g. two timers) can show at once.
+ */
+class IslandRenderer(
+    private val context: Context,
+    private val callbacks: Callbacks,
+) {
+
+    interface Callbacks {
+        /** One of an activity's action buttons. */
+        fun onAction(intent: PendingIntent)
+
+        fun onControl(action: IslandContent.Controls.Action)
+
+        fun onSendReply(peek: IslandContent.Peek, text: String)
+
+        /** The reply box opened or closed; the island needs keyboard focus while it's open. */
+        fun onComposeChanged(composing: Boolean)
+
+        /** Tap on a shelf item: share it. */
+        fun onShelfOpen(item: Shelf.Item)
+
+        /** Long-press on a shelf item: drag it out of the island into an app. */
+        fun onShelfDrag(item: Shelf.Item, tile: View)
+
+        fun onShelfRemove(item: Shelf.Item)
+
+        fun onShelfClear()
+    }
+
+    class Compact(val leading: View?, val trailing: View?)
+
+    /** Peeks waiting behind the one showing, for the "+N more" badge. */
+    var queuedPeeks = 0
+
+    private val inflater = LayoutInflater.from(context)
+    private val density = context.resources.displayMetrics.density
+
+    // Compact views.
+    private val compactArt = artView(radiusFraction = 0.3f)
+    private val compactLogo = logoView()
+    private val compactWave = WaveformView(context)
+    private val compactRing = ProgressRingView(context)
+    private val compactText = boldText()
+    private val compactChrono = boldChronometer()
+    private val compactDot = View(context)
+    private val statusIcon = logoView()
+    private val statusText = boldText()
+    private var unlockAnimated = false
+
+    // Minimal views, for the detached bubble.
+    private val minimalArt = artView(radiusFraction = 0.5f)
+    private val minimalLogo = logoView()
+    private val minimalChrono = boldChronometer()
+    private val minimalText = boldText()
+    private val minimalRing = ProgressRingView(context)
+    private val minimalRingLogo = logoView()
+    private val minimalProgress = FrameLayout(context).apply {
+        addView(minimalRing, FrameLayout.LayoutParams(MATCH, MATCH))
+        addView(minimalRingLogo, FrameLayout.LayoutParams(MATCH, MATCH).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) })
+    }
+
+    // Expanded cards.
+    private val media by lazy { MediaCard(inflater.inflate(R.layout.island_expanded_media, null)) }
+    private val ongoing by lazy { OngoingCard(inflater.inflate(R.layout.island_expanded_ongoing, null)) }
+    private val peek by lazy { PeekCard(inflater.inflate(R.layout.island_peek, null)) }
+    private val controls by lazy { ControlsCard(inflater.inflate(R.layout.island_controls, null)) }
+
+    fun canExpand(content: IslandContent?) = content is IslandContent.Media || content is IslandContent.Ongoing ||
+        content is IslandContent.Peek || content is IslandContent.Controls
+
+    /** True while the user is typing a reply in the peek card. */
+    val isComposing get() = peekLoaded && peek.composing
+
+    private var peekLoaded = false
+
+    fun cancelCompose() {
+        if (peekLoaded) peek.closeCompose()
+    }
+
+    /** Colour identifying [content], used for its key line. */
+    fun accentOf(content: IslandContent?): Int = when (content) {
+        is IslandContent.Media -> accentFor(content.art)
+        is IslandContent.Ongoing -> readableAccent(content.accentColor)
+        is IslandContent.Peek -> readableAccent(content.accentColor)
+        is IslandContent.Charging -> CHARGING_GREEN
+        is IslandContent.Status -> statusStyle(content.kind).second
+        else -> Color.WHITE
+    }
+
+    // --- Compact -----------------------------------------------------------------------------
+
+    /**
+     * Leading content hugs the camera from the left and trailing content from the right
+     * ("snug against the TrueDepth camera"), so their gravities point inward.
+     */
+    fun bindCompact(content: IslandContent?, g: NotchGeometry): Compact {
+        val icon = g.compactIconSize.toInt()
+        compactTextSize = g.compactHeight * 0.42f
+        listOf(compactText, compactChrono, statusText).forEach {
+            it.setTextSize(TypedValue.COMPLEX_UNIT_PX, compactTextSize)
+        }
+        if (content !is IslandContent.Status || content.kind != IslandContent.Status.Kind.UNLOCK) unlockAnimated = false
+
+        return when (content) {
+            is IslandContent.Media -> {
+                compactArt.setImageBitmap(content.art)
+                compactWave.color = accentFor(content.art)
+                compactWave.playing = content.isPlaying
+                Compact(
+                    compactArt.sized(icon, icon, LEADING),
+                    compactWave.sized((icon * 0.9f).toInt(), (icon * 0.75f).toInt(), TRAILING),
+                )
+            }
+
+            is IslandContent.Ongoing -> {
+                val accent = readableAccent(content.accentColor)
+                compactLogo.showLogo(content.logo, accent, content.logoTinted)
+                val trailing = when {
+                    content.chronometerBase != null -> {
+                        compactChrono.bindTimer(content)
+                        compactChrono.setTextColor(accent)
+                        compactChrono.sized(WRAP, WRAP, TRAILING)
+                    }
+
+                    content.criticalText != null -> {
+                        compactText.setFittableText(content.criticalText)
+                        compactText.setTextColor(accent)
+                        compactText.sized(WRAP, WRAP, TRAILING)
+                    }
+
+                    content.hasProgress -> {
+                        compactRing.bindProgress(content, accent)
+                        compactRing.sized((icon * 0.85f).toInt(), (icon * 0.85f).toInt(), TRAILING)
+                    }
+
+                    else -> null
+                }
+                Compact(compactLogo.sized(icon, icon, LEADING), trailing)
+            }
+
+            is IslandContent.Peek -> {
+                val accent = readableAccent(content.accentColor)
+                compactLogo.showLogo(content.logo ?: content.icon, accent)
+                compactDot.background = oval(accent)
+                val dot = (g.compactHeight * 0.24f).toInt()
+                Compact(compactLogo.sized(icon, icon, LEADING), compactDot.sized(dot, dot, TRAILING))
+            }
+
+            is IslandContent.Status -> {
+                val (iconRes, color) = statusStyle(content.kind)
+                statusIcon.imageTintList = ColorStateList.valueOf(color)
+                if (content.kind == IslandContent.Status.Kind.UNLOCK) {
+                    if (!unlockAnimated) {
+                        unlockAnimated = true
+                        statusIcon.setImageResource(R.drawable.ic_lock)
+                        statusIcon.postDelayed(::playUnlock, 320)
+                    }
+                } else {
+                    statusIcon.setImageResource(iconRes)
+                }
+                statusText.setFittableText(content.text)
+                statusText.setTextColor(color)
+                Compact(
+                    statusIcon.sized(icon, icon, LEADING),
+                    statusText.takeIf { content.text.isNotEmpty() }?.sized(WRAP, WRAP, TRAILING),
+                )
+            }
+
+            is IslandContent.Device -> {
+                compactLogo.setImageResource(R.drawable.ic_headphones)
+                compactLogo.imageTintList = ColorStateList.valueOf(Color.WHITE)
+                val battery = content.battery
+                if (battery != null) {
+                    compactText.setFittableText(context.getString(R.string.percent, battery))
+                    compactText.setTextColor(if (battery > 20) CHARGING_GREEN else LOW_ORANGE)
+                }
+                Compact(
+                    compactLogo.sized(icon, icon, LEADING),
+                    compactText.takeIf { battery != null }?.sized(WRAP, WRAP, TRAILING),
+                )
+            }
+
+            is IslandContent.Charging -> {
+                compactLogo.setImageResource(R.drawable.ic_bolt)
+                compactLogo.imageTintList = ColorStateList.valueOf(CHARGING_GREEN)
+                compactText.setFittableText(context.getString(R.string.percent, content.level))
+                compactText.setTextColor(CHARGING_GREEN)
+                Compact(compactLogo.sized(icon, icon, LEADING), compactText.sized(WRAP, WRAP, TRAILING))
+            }
+
+            else -> Compact(null, null)
+        }
+    }
+
+    // --- Fitting around status bar icons -----------------------------------------------------
+
+    private var compactTextSize = 0f
+    private val fullTexts = HashMap<TextView, String>()
+
+    private fun TextView.setFittableText(value: String) {
+        fullTexts[this] = value
+        text = value
+    }
+
+    /** Undoes [fitTrailing]: full text at full size. */
+    fun resetTrailingFit() {
+        listOf(compactText, compactChrono, statusText).forEach { tv ->
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, compactTextSize)
+            fullTexts[tv]?.let { if (tv.text.toString() != it) tv.text = it }
+        }
+    }
+
+    /**
+     * Tries to make a trailing text view fit in [maxWidth] px, Apple-style: shortened units
+     * first ("31 mins" → "31m"), then slightly smaller text. Returns the width it now needs
+     * (as measured by [measure]), or null if it can't fit and should be dropped.
+     */
+    fun fitTrailing(view: View, maxWidth: Float, measure: (View) -> Float): Float? {
+        val tv = view as? TextView ?: return null
+        if (maxWidth <= 0f) return null
+        val full = fullTexts[tv]
+        val shortened = full?.let(::abbreviate)
+        val attempts = buildList {
+            add(full to 1f)
+            if (shortened != full) add(shortened to 1f)
+            add((shortened ?: full) to 0.88f)
+            add((shortened ?: full) to 0.78f)
+        }
+        for ((text, scale) in attempts) {
+            // Chronometers format their own text; only their size can change.
+            if (tv !is Chronometer && text != null) tv.text = text
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, compactTextSize * scale)
+            val width = measure(tv)
+            if (width <= maxWidth) return width
+        }
+        resetTrailingFit()
+        return null
+    }
+
+    // --- Minimal -----------------------------------------------------------------------------
+
+    /**
+     * The minimal presentation: one view that still shows live information where it can
+     * (Apple's Timer shows the remaining time rather than a static icon).
+     */
+    fun bindMinimal(content: IslandContent?, g: NotchGeometry): View? {
+        val icon = g.compactIconSize.toInt()
+        minimalChrono.setTextSize(TypedValue.COMPLEX_UNIT_PX, g.compactHeight * 0.4f)
+        return when (content) {
+            is IslandContent.Media -> {
+                minimalArt.setImageBitmap(content.art)
+                minimalArt.sized(icon, icon, Gravity.CENTER)
+            }
+
+            is IslandContent.Ongoing -> {
+                val accent = readableAccent(content.accentColor)
+                when {
+                    content.chronometerBase != null -> {
+                        minimalChrono.bindTimer(content)
+                        minimalChrono.setTextColor(accent)
+                        minimalChrono.sized(WRAP, WRAP, Gravity.CENTER)
+                    }
+
+                    content.criticalText != null -> {
+                        minimalText.setTextSize(TypedValue.COMPLEX_UNIT_PX, g.compactHeight * 0.4f)
+                        minimalText.text = content.criticalText
+                        minimalText.setTextColor(accent)
+                        minimalText.sized(WRAP, WRAP, Gravity.CENTER)
+                    }
+
+                    content.hasProgress -> {
+                        minimalRing.bindProgress(content, accent)
+                        minimalRingLogo.showLogo(content.logo, accent, content.logoTinted)
+                        minimalProgress.sized(icon, icon, Gravity.CENTER)
+                    }
+
+                    else -> {
+                        minimalLogo.showLogo(content.logo, accent, content.logoTinted)
+                        minimalLogo.sized(icon, icon, Gravity.CENTER)
+                    }
+                }
+            }
+
+            else -> null
+        }
+    }
+
+    // --- Expanded ----------------------------------------------------------------------------
+
+    /** Returns the expanded card for [content], or null if it has none. */
+    fun bindExpanded(content: IslandContent?, g: NotchGeometry): View? = when (content) {
+        is IslandContent.Media -> media.bind(content, g)
+        is IslandContent.Ongoing -> ongoing.bind(content, g)
+        is IslandContent.Peek -> {
+            peekLoaded = true
+            peek.bind(content, g)
+        }
+
+        is IslandContent.Controls -> controls.bind(content, g)
+        else -> null
+    }
+
+    /**
+     * Expanded content wraps around the camera: the column that spans the middle starts just
+     * below it, while views at the sides sit beside it.
+     */
+    private fun cameraClearance(g: NotchGeometry) =
+        if (!g.isPortrait) 0 else (g.compactHeight - g.expandedMargin + dp(2)).toInt().coerceAtLeast(0)
+
+    /** Top margin that vertically centres a view of [height] on the camera. */
+    private fun besideCamera(g: NotchGeometry, height: Int) =
+        if (!g.isPortrait) 0 else (g.compactHeight / 2 - g.expandedMargin - height / 2f).toInt().coerceAtLeast(0)
+
+    /** Radius for elements in the card's corners, concentric with the island's corners. */
+    private fun concentricRadius(g: NotchGeometry) = g.expandedCornerRadius - g.expandedMargin
+
+    private inner class MediaCard(val root: View) {
+        private val art: ImageView = root.findViewById(R.id.art)
+        private val textColumn: View = root.findViewById(R.id.textColumn)
+        private val title: TextView = root.findViewById(R.id.title)
+        private val artist: TextView = root.findViewById(R.id.artist)
+        private val waveformSlot: FrameLayout = root.findViewById(R.id.waveformSlot)
+        private val seekRow: View = root.findViewById(R.id.seekRow)
+        private val seek: SeekBar = root.findViewById(R.id.seek)
+        private val elapsed: TextView = root.findViewById(R.id.elapsed)
+        private val remaining: TextView = root.findViewById(R.id.remaining)
+        private val playPause: ImageButton = root.findViewById(R.id.playPause)
+        private val previous: ImageButton = root.findViewById(R.id.previous)
+        private val next: ImageButton = root.findViewById(R.id.next)
+        private val wave = WaveformView(context)
+        private var bound: IslandContent.Media? = null
+        private var dragging = false
+
+        private val ticker = object : Runnable {
+            override fun run() {
+                updatePosition()
+                if (bound?.isPlaying == true) root.postDelayed(this, 500)
+            }
+        }
+
+        init {
+            art.clipToOutline = true
+            waveformSlot.addView(wave)
+            playPause.setOnClickListener {
+                val m = bound ?: return@setOnClickListener
+                val controls = m.controller.transportControls
+                if (m.isPlaying) controls.pause() else controls.play()
+                // Flip the icon right away; the session callback confirms a moment later.
+                playPause.setImageResource(if (m.isPlaying) R.drawable.ic_play else R.drawable.ic_pause)
+            }
+            previous.setOnClickListener { bound?.controller?.transportControls?.skipToPrevious() }
+            next.setOnClickListener { bound?.controller?.transportControls?.skipToNext() }
+            seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                    if (fromUser) showTimes(progress * 1000L, bound?.durationMs ?: 0)
+                }
+
+                override fun onStartTrackingTouch(bar: SeekBar) {
+                    dragging = true
+                }
+
+                override fun onStopTrackingTouch(bar: SeekBar) {
+                    dragging = false
+                    bound?.controller?.transportControls?.seekTo(bar.progress * 1000L)
+                }
+            })
+            root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = restartTicker()
+                override fun onViewDetachedFromWindow(v: View) {
+                    root.removeCallbacks(ticker)
+                }
+            })
+        }
+
+        fun bind(m: IslandContent.Media, g: NotchGeometry): View {
+            val previousBound = bound
+            val sameSource = previousBound?.key == m.key
+            bound = m
+
+            art.outlineProvider = roundedOutline(concentricRadius(g))
+            textColumn.setPadding(0, cameraClearance(g), 0, 0)
+            waveformSlot.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                topMargin = besideCamera(g, dp(20))
+            }
+
+            val trackChanged = sameSource && (previousBound?.title != m.title || previousBound.artist != m.artist)
+            val showTrack = {
+                title.text = m.title
+                artist.text = m.artist
+                art.setImageBitmap(m.art)
+            }
+            // Apple: animate content updates (content-replace) rather than swapping abruptly.
+            if (trackChanged && root.isShown) {
+                textColumn.replaceContent(showTrack)
+                art.replaceContent {}
+            } else {
+                showTrack()
+            }
+
+            wave.color = accentFor(m.art)
+            wave.playing = m.isPlaying
+            playPause.setImageResource(if (m.isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
+            next.isEnabled = m.canSkipNext
+            next.alpha = if (m.canSkipNext) 1f else 0.35f
+            previous.isEnabled = m.canSkipPrevious
+            previous.alpha = if (m.canSkipPrevious) 1f else 0.35f
+            seekRow.visibility = when {
+                m.durationMs > 0 -> View.VISIBLE
+                // Between tracks the duration is briefly unknown; keep the row's space so the
+                // card doesn't change height.
+                sameSource && seekRow.visibility != View.GONE -> View.INVISIBLE
+                else -> View.GONE
+            }
+            seek.isEnabled = m.canSeek
+            seek.max = (m.durationMs / 1000).toInt()
+            updatePosition()
+            restartTicker()
+            return root
+        }
+
+        private fun restartTicker() {
+            root.removeCallbacks(ticker)
+            if (root.isAttachedToWindow) ticker.run()
+        }
+
+        private fun updatePosition() {
+            val m = bound ?: return
+            if (dragging || m.durationMs <= 0) return
+            val pos = m.currentPositionMs()
+            seek.progress = (pos / 1000).toInt()
+            showTimes(pos, m.durationMs)
+        }
+
+        private fun showTimes(posMs: Long, durationMs: Long) {
+            elapsed.text = formatTime(posMs)
+            remaining.text = "-" + formatTime((durationMs - posMs).coerceAtLeast(0))
+        }
+    }
+
+    private inner class OngoingCard(val root: View) {
+        private val logo: ImageView = root.findViewById(R.id.logo)
+        private val textColumn: View = root.findViewById(R.id.textColumn)
+        private val title: TextView = root.findViewById(R.id.title)
+        private val text: TextView = root.findViewById(R.id.text)
+        private val chronometer: Chronometer = root.findViewById(R.id.chronometer)
+        private val percent: TextView = root.findViewById(R.id.percent)
+        private val progress: ProgressBar = root.findViewById(R.id.progress)
+        private val actions: LinearLayout = root.findViewById(R.id.actions)
+
+        fun bind(o: IslandContent.Ongoing, g: NotchGeometry): View {
+            val accent = readableAccent(o.accentColor)
+            logo.showLogo(o.logo, accent, o.logoTinted)
+            textColumn.setPadding(0, cameraClearance(g), 0, 0)
+            title.text = o.title
+            text.text = o.text
+            text.visibility = if (o.text.isBlank()) View.GONE else View.VISIBLE
+
+            if (o.chronometerBase != null) {
+                chronometer.visibility = View.VISIBLE
+                chronometer.bindTimer(o)
+                chronometer.setTextColor(accent)
+            } else {
+                chronometer.stop()
+                chronometer.visibility = View.GONE
+            }
+
+            // Beside the camera: the timer, else the app's short critical text, else a percentage.
+            val bigText = when {
+                o.chronometerBase != null -> null
+                o.criticalText != null -> o.criticalText
+                o.progressMax > 0 && !o.indeterminate -> context.getString(R.string.percent, o.progress * 100 / o.progressMax)
+                else -> null
+            }
+            percent.visibility = if (bigText != null) View.VISIBLE else View.GONE
+            percent.text = bigText
+            percent.setTextColor(accent)
+            // The big number sits beside the camera, on its trailing side.
+            listOf(chronometer, percent).forEach { v ->
+                v.measure(UNSPECIFIED, UNSPECIFIED)
+                v.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = besideCamera(g, v.measuredHeight) }
+            }
+
+            progress.visibility = if (o.hasProgress) View.VISIBLE else View.GONE
+            progress.isIndeterminate = o.indeterminate
+            if (!o.indeterminate) {
+                progress.max = o.progressMax.coerceAtLeast(1)
+                progress.progress = o.progress
+            }
+            progress.progressTintList = ColorStateList.valueOf(accent)
+            progress.indeterminateTintList = ColorStateList.valueOf(accent)
+
+            bindActions(o, accent)
+            return root
+        }
+
+        /**
+         * Apple: offer simple, direct actions that respond to the activity (answer a call,
+         * pause a timer), and keep them few. The last action is the primary one.
+         */
+        private fun bindActions(o: IslandContent.Ongoing, accent: Int) {
+            actions.removeAllViews()
+            actions.visibility = if (o.actions.isEmpty()) View.GONE else View.VISIBLE
+            o.actions.forEachIndexed { index, action ->
+                val primary = index == o.actions.lastIndex
+                val (background, foreground) = when {
+                    // Incoming calls list Decline then Answer; an active call just Hang up.
+                    o.isCall && o.actions.size == 2 -> if (primary) CALL_GREEN to Color.WHITE else CALL_RED to Color.WHITE
+                    o.isCall -> CALL_RED to Color.WHITE
+                    primary -> accent to Color.BLACK
+                    else -> ColorUtils.setAlphaComponent(Color.WHITE, 46) to Color.WHITE
+                }
+                val button = TextView(context).apply {
+                    text = action.title
+                    setTextColor(foreground)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    minWidth = dp(76)
+                    setPadding(dp(18), dp(10), dp(18), dp(10))
+                    this.background = GradientDrawable().apply {
+                        cornerRadius = dp(22).toFloat()
+                        setColor(background)
+                    }
+                    setOnClickListener { callbacks.onAction(action.intent) }
+                }
+                actions.addView(
+                    button,
+                    LinearLayout.LayoutParams(WRAP, WRAP).apply { if (index > 0) marginStart = dp(10) },
+                )
+            }
+        }
+    }
+
+    private inner class PeekCard(val root: View) {
+        private val icon: ImageView = root.findViewById(R.id.icon)
+        private val textColumn: View = root.findViewById(R.id.textColumn)
+        private val title: TextView = root.findViewById(R.id.title)
+        private val badge: TextView = root.findViewById(R.id.badge)
+        private val text: TextView = root.findViewById(R.id.text)
+        private val replyRow: View = root.findViewById(R.id.replyRow)
+        private val chips: LinearLayout = root.findViewById(R.id.chips)
+        private val replyButton: View = root.findViewById(R.id.replyButton)
+        private val composeRow: View = root.findViewById(R.id.composeRow)
+        private val input: EditText = root.findViewById(R.id.input)
+        private val send: View = root.findViewById(R.id.send)
+        private val sent: View = root.findViewById(R.id.sent)
+        private var bound: IslandContent.Peek? = null
+
+        var composing = false
+            private set
+
+        init {
+            // Large icons are usually contact photos; round them like avatars.
+            icon.clipToOutline = true
+            icon.outlineProvider = roundedOutline(fraction = 0.5f)
+            replyButton.setOnClickListener { openCompose() }
+            send.setOnClickListener { submit(input.text.toString()) }
+            input.setOnEditorActionListener { _, actionId, _ ->
+                (actionId == EditorInfo.IME_ACTION_SEND).also { if (it) submit(input.text.toString()) }
+            }
+        }
+
+        fun bind(p: IslandContent.Peek, g: NotchGeometry): View {
+            // A different notification, or new text in the same one, starts fresh, unless the
+            // user is mid-reply (a follow-up message shouldn't wipe what they're typing).
+            if (!composing && (bound?.notificationKey != p.notificationKey || bound?.text != p.text)) resetReplyState()
+            bound = p
+            if (p.icon != null) {
+                icon.imageTintList = null
+                icon.setImageDrawable(p.icon)
+            } else {
+                icon.showLogo(p.logo, readableAccent(p.accentColor))
+            }
+            textColumn.setPadding(0, cameraClearance(g), 0, 0)
+            title.text = p.title
+            text.text = p.text
+            text.visibility = if (p.text.isBlank()) View.GONE else View.VISIBLE
+
+            // Apple: a single activity that rotates through events beats a pile of banners.
+            badge.text = listOfNotNull(
+                p.count.takeIf { it > 1 }?.let { context.getString(R.string.new_count, it) },
+                queuedPeeks.takeIf { it > 0 }?.let { context.getString(R.string.more_count, it) },
+            ).joinToString(" · ")
+            badge.visibility = if (badge.text.isEmpty()) View.GONE else View.VISIBLE
+
+            input.hint = p.reply?.label ?: context.getString(R.string.reply_hint)
+            if (sent.visibility != View.VISIBLE) {
+                replyRow.visibility = if (p.reply != null && !composing) View.VISIBLE else View.GONE
+                composeRow.visibility = if (composing) View.VISIBLE else View.GONE
+            }
+            chips.removeAllViews()
+            p.smartReplies.forEachIndexed { index, suggestion ->
+                chips.addView(
+                    TextView(context).apply {
+                        text = suggestion
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                        setTextColor(Color.WHITE)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                        typeface = Typeface.DEFAULT_BOLD
+                        setPadding(dp(14), dp(8), dp(14), dp(8))
+                        setBackgroundResource(R.drawable.island_chip_bg)
+                        setOnClickListener { submit(suggestion) }
+                    },
+                    LinearLayout.LayoutParams(WRAP, WRAP).apply { if (index > 0) marginStart = dp(8) },
+                )
+            }
+            return root
+        }
+
+        private fun openCompose() {
+            composing = true
+            replyRow.visibility = View.GONE
+            composeRow.visibility = View.VISIBLE
+            callbacks.onComposeChanged(true)
+            input.requestFocus()
+        }
+
+        fun closeCompose() {
+            if (!composing) return
+            composing = false
+            input.text.clear()
+            composeRow.visibility = View.GONE
+            replyRow.visibility = if (bound?.reply != null) View.VISIBLE else View.GONE
+            callbacks.onComposeChanged(false)
+        }
+
+        private fun submit(message: String) {
+            val p = bound ?: return
+            if (message.isBlank()) return
+            callbacks.onSendReply(p, message.trim())
+            val wasComposing = composing
+            composing = false
+            input.text.clear()
+            replyRow.visibility = View.GONE
+            composeRow.visibility = View.GONE
+            sent.visibility = View.VISIBLE
+            if (wasComposing) callbacks.onComposeChanged(false)
+        }
+
+        private fun resetReplyState() {
+            composing = false
+            input.text.clear()
+            sent.visibility = View.GONE
+            composeRow.visibility = View.GONE
+        }
+    }
+
+    /** Flashlight, Focus (Do Not Disturb), screenshot and lock: one tap each. */
+    private inner class ControlsCard(val root: View) {
+        private val buttons = mapOf(
+            IslandContent.Controls.Action.TORCH to Triple(R.id.torch, R.drawable.ic_flashlight, R.string.control_torch),
+            IslandContent.Controls.Action.DND to Triple(R.id.dnd, R.drawable.ic_moon, R.string.control_dnd),
+            IslandContent.Controls.Action.SCREENSHOT to Triple(R.id.screenshot, R.drawable.ic_screenshot, R.string.control_screenshot),
+            IslandContent.Controls.Action.LOCK to Triple(R.id.lock, R.drawable.ic_lock, R.string.control_lock),
+        ).mapValues { (action, spec) ->
+            val (id, iconRes, label) = spec
+            root.findViewById<View>(id).apply {
+                findViewById<ImageView>(R.id.controlIcon).setImageResource(iconRes)
+                findViewById<TextView>(R.id.controlLabel).setText(label)
+                contentDescription = context.getString(label)
+                setOnClickListener {
+                    performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                    callbacks.onControl(action)
+                }
+            }
+        }
+
+        private val dropHint: View = root.findViewById(R.id.dropHint)
+        private val shelfRow: View = root.findViewById(R.id.shelfRow)
+        private val shelfItems: LinearLayout = root.findViewById(R.id.shelfItems)
+
+        init {
+            root.findViewById<View>(R.id.shelfClear).setOnClickListener { callbacks.onShelfClear() }
+        }
+
+        fun bind(c: IslandContent.Controls, g: NotchGeometry): View {
+            root.setPadding(0, cameraClearance(g), 0, 0)
+            dropHint.visibility = if (c.dropTarget) View.VISIBLE else View.GONE
+            shelfRow.visibility = if (c.shelf.isEmpty()) View.GONE else View.VISIBLE
+            bindShelf(c.shelf)
+            style(IslandContent.Controls.Action.TORCH, active = c.torchOn, activeColor = TORCH_YELLOW)
+            style(IslandContent.Controls.Action.DND, active = c.dndOn, activeColor = FOCUS_PURPLE)
+            style(IslandContent.Controls.Action.SCREENSHOT, active = false, activeColor = 0)
+            style(IslandContent.Controls.Action.LOCK, active = false, activeColor = 0)
+            buttons.getValue(IslandContent.Controls.Action.TORCH).visibility =
+                if (c.torchAvailable) View.VISIBLE else View.GONE
+            return root
+        }
+
+        private var boundShelf: List<Shelf.Item>? = null
+
+        /** Newest first: one tile per item, rebuilt only when the shelf changes. */
+        private fun bindShelf(items: List<Shelf.Item>) {
+            if (items == boundShelf) return
+            boundShelf = items
+            shelfItems.removeAllViews()
+            items.asReversed().forEachIndexed { index, item ->
+                shelfItems.addView(
+                    shelfTile(item),
+                    LinearLayout.LayoutParams(dp(SHELF_TILE_DP), dp(SHELF_TILE_DP)).apply { if (index > 0) marginStart = dp(10) },
+                )
+            }
+        }
+
+        private fun shelfTile(item: Shelf.Item): View {
+            val radius = dp(14).toFloat()
+            val tile = FrameLayout(context).apply {
+                clipToOutline = true
+                outlineProvider = roundedOutline(radius)
+                background = GradientDrawable().apply {
+                    cornerRadius = radius
+                    setColor(ColorUtils.setAlphaComponent(Color.WHITE, 36))
+                }
+                contentDescription = item.name
+                setOnClickListener { callbacks.onShelfOpen(item) }
+                setOnLongClickListener {
+                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    callbacks.onShelfDrag(item, this)
+                    true
+                }
+            }
+            when (item.kind) {
+                Shelf.Item.Kind.IMAGE -> tile.addView(
+                    ImageView(context).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        setImageBitmap(Shelf.thumbnail(context, item, dp(SHELF_TILE_DP)))
+                    },
+                    FrameLayout.LayoutParams(MATCH, MATCH),
+                )
+
+                Shelf.Item.Kind.TEXT -> tile.addView(
+                    TextView(context).apply {
+                        text = item.text ?: item.name
+                        setTextColor(Color.WHITE)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                        maxLines = 4
+                        ellipsize = TextUtils.TruncateAt.END
+                        setPadding(dp(7), dp(6), dp(7), dp(6))
+                    },
+                    FrameLayout.LayoutParams(MATCH, MATCH),
+                )
+
+                Shelf.Item.Kind.FILE -> {
+                    tile.addView(
+                        ImageView(context).apply {
+                            setImageResource(R.drawable.ic_file)
+                            imageTintList = ColorStateList.valueOf(SHELF_BLUE)
+                        },
+                        FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER).apply { bottomMargin = dp(8) },
+                    )
+                    tile.addView(
+                        TextView(context).apply {
+                            text = item.name.substringAfterLast('.', "").take(4).uppercase()
+                            setTextColor(Color.WHITE)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+                            typeface = Typeface.DEFAULT_BOLD
+                        },
+                        FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(6) },
+                    )
+                }
+            }
+            tile.addView(
+                ImageView(context).apply {
+                    setImageResource(R.drawable.ic_close)
+                    imageTintList = ColorStateList.valueOf(Color.WHITE)
+                    background = oval(ColorUtils.setAlphaComponent(Color.BLACK, 170))
+                    setPadding(dp(3), dp(3), dp(3), dp(3))
+                    contentDescription = context.getString(R.string.shelf_remove)
+                    setOnClickListener { callbacks.onShelfRemove(item) }
+                },
+                FrameLayout.LayoutParams(dp(20), dp(20), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(3), dp(3), 0) },
+            )
+            return tile
+        }
+
+        private fun style(action: IslandContent.Controls.Action, active: Boolean, activeColor: Int) {
+            val icon = buttons.getValue(action).findViewById<ImageView>(R.id.controlIcon)
+            icon.background = oval(if (active) activeColor else ColorUtils.setAlphaComponent(Color.WHITE, 46))
+            icon.imageTintList = ColorStateList.valueOf(if (active && action == IslandContent.Controls.Action.TORCH) Color.BLACK else Color.WHITE)
+        }
+    }
+
+    // --- Helpers -----------------------------------------------------------------------------
+
+    private fun artView(radiusFraction: Float) = ImageView(context).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        clipToOutline = true
+        outlineProvider = roundedOutline(fraction = radiusFraction)
+        setBackgroundResource(R.drawable.island_art_placeholder)
+    }
+
+    private fun logoView() = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+
+    private fun boldText() = TextView(context).apply {
+        setTextColor(Color.WHITE)
+        typeface = Typeface.DEFAULT_BOLD
+        maxLines = 1
+        includeFontPadding = false
+    }
+
+    private fun boldChronometer() = Chronometer(context).apply {
+        setTextColor(Color.WHITE)
+        typeface = Typeface.DEFAULT_BOLD
+        includeFontPadding = false
+    }
+
+    /** Shows an app's monochrome logo mark tinted in its colour, without a container. */
+    private fun ImageView.showLogo(logo: Drawable?, accent: Int, tinted: Boolean = true) {
+        setImageDrawable(logo?.constantState?.newDrawable()?.mutate() ?: logo)
+        imageTintList = if (tinted) ColorStateList.valueOf(accent) else null
+    }
+
+    /** Icon and colour for a system moment. Silent and critical battery use iOS's alert red. */
+    private fun statusStyle(kind: IslandContent.Status.Kind): Pair<Int, Int> = when (kind) {
+        IslandContent.Status.Kind.RING -> R.drawable.ic_bell to Color.WHITE
+        IslandContent.Status.Kind.VIBRATE -> R.drawable.ic_vibrate to Color.WHITE
+        IslandContent.Status.Kind.SILENT -> R.drawable.ic_bell_off to ALERT_RED
+        IslandContent.Status.Kind.UNLOCK -> R.drawable.ic_lock_open to Color.WHITE
+        IslandContent.Status.Kind.FULL -> R.drawable.ic_bolt to CHARGING_GREEN
+        IslandContent.Status.Kind.LOW -> R.drawable.ic_battery_alert to LOW_ORANGE
+        IslandContent.Status.Kind.CRITICAL -> R.drawable.ic_battery_alert to ALERT_RED
+        IslandContent.Status.Kind.SHELF -> R.drawable.ic_shelf to SHELF_BLUE
+        IslandContent.Status.Kind.SHELF_FAILED -> R.drawable.ic_shelf to ALERT_RED
+    }
+
+    /** The padlock springs open, like Face ID unlocking on iPhone. */
+    private fun playUnlock() {
+        statusIcon.animate().scaleX(0.8f).scaleY(0.8f).setDuration(90).withEndAction {
+            statusIcon.setImageResource(R.drawable.ic_lock_open)
+            statusIcon.animate().scaleX(1f).scaleY(1f)
+                .setInterpolator(OvershootInterpolator(3f))
+                .setDuration(280)
+                .start()
+            statusIcon.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }.start()
+    }
+
+    private fun ProgressRingView.bindProgress(o: IslandContent.Ongoing, accent: Int) {
+        color = accent
+        indeterminate = o.indeterminate
+        progress = o.progress / o.progressMax.coerceAtLeast(1).toFloat()
+    }
+
+    private fun Chronometer.bindTimer(o: IslandContent.Ongoing) {
+        val wallBase = o.chronometerBase ?: return
+        // Chronometer counts on the elapsed-realtime clock; notifications use wall time.
+        base = wallBase - System.currentTimeMillis() + SystemClock.elapsedRealtime()
+        isCountDown = o.countDown
+        start()
+    }
+
+    /** Fades and nudges a view out, applies [update], and brings it back (≤ 2 s per Apple). */
+    private fun View.replaceContent(update: () -> Unit) {
+        animate().cancel()
+        animate().alpha(0f).translationY(-dp(4).toFloat()).setDuration(120).withEndAction {
+            update()
+            translationY = dp(4).toFloat()
+            animate().alpha(1f).translationY(0f).setDuration(220).start()
+        }.start()
+    }
+
+    private val artAccents = LruCache<Bitmap, Int>(8)
+
+    /** A bright colour pulled from the album art, used for the waveform and key line. */
+    private fun accentFor(art: Bitmap?): Int {
+        if (art == null || art.isRecycled) return Color.WHITE
+        artAccents.get(art)?.let { return it }
+        val average = runCatching {
+            val readable = if (art.config == Bitmap.Config.HARDWARE) art.copy(Bitmap.Config.ARGB_8888, false) else art
+            readable.scale(1, 1).getPixel(0, 0)
+        }.getOrDefault(Color.WHITE)
+        val accent = readableAccent(average)
+        artAccents.put(art, accent)
+        return accent
+    }
+
+    private fun View.sized(width: Int, height: Int, gravity: Int): View {
+        layoutParams = FrameLayout.LayoutParams(width, height, gravity or Gravity.CENTER_VERTICAL)
+        return this
+    }
+
+    private fun oval(color: Int) = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(color)
+    }
+
+    private fun dp(value: Int) = (value * density).toInt()
+
+    companion object {
+        private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+        private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+        private val UNSPECIFIED = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        private const val SHELF_TILE_DP = 60
+        private const val LEADING = Gravity.END
+        private const val TRAILING = Gravity.START
+        private val CHARGING_GREEN = Color.rgb(48, 209, 88)
+        private val CALL_GREEN = Color.rgb(48, 209, 88)
+        private val CALL_RED = Color.rgb(255, 69, 58)
+        private val ALERT_RED = Color.rgb(255, 69, 58)
+        private val LOW_ORANGE = Color.rgb(255, 159, 10)
+        private val TORCH_YELLOW = Color.rgb(255, 214, 10)
+        private val FOCUS_PURPLE = Color.rgb(94, 92, 230)
+        private val SHELF_BLUE = Color.rgb(100, 210, 255)
+
+        /** Brightens and saturates [color] so it reads on the black island. */
+        fun readableAccent(color: Int): Int {
+            if (color == 0) return Color.rgb(10, 132, 255)
+            val hsl = FloatArray(3)
+            ColorUtils.colorToHSL(color, hsl)
+            if (hsl[1] < 0.15f) return Color.WHITE
+            hsl[1] = hsl[1].coerceAtLeast(0.55f)
+            hsl[2] = hsl[2].coerceIn(0.6f, 0.75f)
+            return ColorUtils.HSLToColor(hsl)
+        }
+
+        private val UNIT_ABBREVIATIONS = listOf(
+            Regex("""(\d+)\s*(minutes|minute|mins|min)\b""", RegexOption.IGNORE_CASE) to "$1m",
+            Regex("""(\d+)\s*(hours|hour|hrs|hr)\b""", RegexOption.IGNORE_CASE) to "$1h",
+            Regex("""(\d+)\s*(seconds|second|secs|sec)\b""", RegexOption.IGNORE_CASE) to "$1s",
+            Regex("""(\d+(?:\.\d+)?)\s*(kilometres|kilometers|kms|km)\b""", RegexOption.IGNORE_CASE) to "$1km",
+            Regex("""(\d+)\s*(metres|meters)\b""", RegexOption.IGNORE_CASE) to "$1m",
+        )
+
+        /** Apple: "use shortened units or less precise data" when space is tight. */
+        fun abbreviate(text: String): String =
+            UNIT_ABBREVIATIONS.fold(text) { acc, (regex, replacement) -> acc.replace(regex, replacement) }
+
+        fun formatTime(ms: Long): String {
+            val total = abs(ms) / 1000
+            val h = total / 3600
+            val m = (total % 3600) / 60
+            val s = total % 60
+            return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+        }
+
+        private fun roundedOutline(radius: Float = 0f, fraction: Float = 0f) = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                val r = if (fraction > 0f) view.width * fraction else radius
+                outline.setRoundRect(0, 0, view.width, view.height, max(r, 0f))
+            }
+        }
+    }
+}

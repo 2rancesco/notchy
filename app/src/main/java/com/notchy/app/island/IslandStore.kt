@@ -1,0 +1,339 @@
+package com.notchy.app.island
+
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+
+/**
+ * In-process hub between the services that produce content (notifications, media, battery)
+ * and the overlay that displays it. Main thread only.
+ *
+ * Priority: transient (peek / status / controls) > priority apps > playing media > newest
+ * ongoing activity > recently paused media. Like the Dynamic Island, two activities can show at
+ * once: the first is [Snapshot.primary], the next one [Snapshot.secondary] (a detached bubble).
+ */
+object IslandStore {
+
+    data class Enabled(
+        val media: Boolean = true,
+        val notifications: Boolean = true,
+        val charging: Boolean = true,
+        val ongoing: Boolean = true,
+        val ringer: Boolean = true,
+        val unlock: Boolean = true,
+        val batteryAlerts: Boolean = true,
+        val devices: Boolean = true,
+        /** Apps that may not use the island at all. */
+        val blocked: Set<String> = emptySet(),
+        /** Apps whose activities take the front of the island over others. */
+        val priority: Set<String> = emptySet(),
+    )
+
+    data class Snapshot(
+        val primary: IslandContent? = null,
+        val secondary: IslandContent? = null,
+        /** Key of an activity that just had an alerting update and should expand briefly. */
+        val alertKey: String? = null,
+        /** Notification peeks waiting behind the one showing. */
+        val queuedPeeks: Int = 0,
+    )
+
+    fun interface Listener {
+        fun onChanged(snapshot: Snapshot)
+    }
+
+    /** How long an alerting update keeps its activity expanded. */
+    private const val ALERT_MS = 4_000L
+
+    /** Paused media stays on the island this long before it gets out of the way. */
+    private const val PAUSED_MEDIA_GRACE_MS = 2 * 60_000L
+
+    private const val PEEK_MS = 4_500L
+    private const val COMPACT_PEEK_MS = 2_500L
+
+    /** With more peeks waiting, each one gets at least this long before the next. */
+    private const val QUEUED_PEEK_MS = 2_200L
+    private const val CONTROLS_MS = 6_000L
+    private const val DEVICE_MS = 3_500L
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val listeners = mutableSetOf<Listener>()
+
+    private var media: IslandContent.Media? = null
+    private var mediaPausedAt = 0L
+    private val ongoing = LinkedHashMap<String, IslandContent.Ongoing>()
+
+    private data class Transient(val content: IslandContent, val durationMs: Long)
+
+    private val transientQueue = ArrayDeque<Transient>()
+    private var currentTransient: IslandContent? = null
+    private var transientShownAt = 0L
+    private var pinned = false
+    private val endTransient = Runnable { advanceTransient() }
+    private val reevaluate = Runnable { publish() }
+
+    private var alertKey: String? = null
+    private val endAlert = Runnable {
+        alertKey = null
+        publish()
+    }
+
+    var enabled = Enabled()
+        set(value) {
+            if (field == value) return
+            field = value
+            publish()
+        }
+
+    var current = Snapshot()
+        private set
+
+    fun addListener(listener: Listener) {
+        listeners += listener
+        listener.onChanged(current)
+    }
+
+    fun removeListener(listener: Listener) {
+        listeners -= listener
+    }
+
+    // --- Activities --------------------------------------------------------------------------
+
+    fun setMedia(content: IslandContent.Media?) {
+        val wasPlaying = media?.isPlaying == true
+        if (content != null && !content.isPlaying && (wasPlaying || media?.key != content.key)) {
+            mediaPausedAt = SystemClock.elapsedRealtime()
+        }
+        media = content
+        publish()
+    }
+
+    fun putOngoing(content: IslandContent.Ongoing) {
+        // Re-insert so the most recently updated activity sorts last (= highest priority).
+        ongoing.remove(content.notificationKey)
+        ongoing[content.notificationKey] = content
+        publish()
+    }
+
+    /**
+     * An ongoing activity had an update worth interrupting for (it alerted). Like a Live
+     * Activity alert, the island shows its expanded presentation for a few seconds.
+     */
+    fun alert(notificationKey: String) {
+        alertKey = "ongoing:$notificationKey"
+        handler.removeCallbacks(endAlert)
+        handler.postDelayed(endAlert, ALERT_MS)
+        publish()
+    }
+
+    /** The user interacted with an alerting activity; stop treating it as an alert. */
+    fun clearAlert() {
+        if (alertKey == null) return
+        handler.removeCallbacks(endAlert)
+        alertKey = null
+        publish()
+    }
+
+    fun removeOngoing(notificationKey: String) {
+        if (ongoing.remove(notificationKey) != null) publish()
+    }
+
+    fun removeNotification(notificationKey: String) {
+        val removedOngoing = ongoing.remove(notificationKey) != null
+        val peek = currentTransient as? IslandContent.Peek
+        if (peek?.notificationKey == notificationKey && !pinned) {
+            advanceTransient()
+            return
+        }
+        transientQueue.removeAll { (it.content as? IslandContent.Peek)?.notificationKey == notificationKey }
+        if (removedOngoing) publish()
+    }
+
+    fun clearNotifications() {
+        ongoing.clear()
+        transientQueue.removeAll { it.content is IslandContent.Peek }
+        if (currentTransient is IslandContent.Peek) advanceTransient() else publish()
+    }
+
+    // --- Transient content -------------------------------------------------------------------
+
+    /**
+     * Shows a notification peek. A new notification from the app already peeking replaces it
+     * in place with a count ("3 new"), rather than queueing a banner per message.
+     * [force] shows it even with notification peeks turned off (used by the test button).
+     */
+    fun showPeek(content: IslandContent.Peek, force: Boolean = false) {
+        if (!force && (!enabled.notifications || content.packageName in enabled.blocked)) return
+        val showing = currentTransient as? IslandContent.Peek
+        if (showing != null && !pinned &&
+            (showing.notificationKey == content.notificationKey || showing.packageName == content.packageName)
+        ) {
+            val count = if (showing.notificationKey == content.notificationKey) showing.count else showing.count + 1
+            currentTransient = content.copy(count = count, compact = content.compact && showing.compact)
+            restartTimer(content.duration())
+            publish()
+            return
+        }
+        transientQueue.removeAll { (it.content as? IslandContent.Peek)?.notificationKey == content.notificationKey }
+        enqueueTransient(content, content.duration())
+    }
+
+    /** Swipe up on a peek: clear it and every peek waiting behind it. */
+    fun dismissAllPeeks() {
+        transientQueue.removeAll { it.content is IslandContent.Peek }
+        if (currentTransient is IslandContent.Peek) dismissTransient()
+    }
+
+    fun showCharging(level: Int) {
+        if (!enabled.charging) return
+        transientQueue.removeAll { it.content is IslandContent.Charging }
+        enqueueTransient(IslandContent.Charging(level), 3_000)
+    }
+
+    fun showStatus(status: IslandContent.Status) {
+        val allowed = when (status.kind) {
+            IslandContent.Status.Kind.RING, IslandContent.Status.Kind.VIBRATE, IslandContent.Status.Kind.SILENT -> enabled.ringer
+            IslandContent.Status.Kind.UNLOCK -> enabled.unlock
+            IslandContent.Status.Kind.SHELF, IslandContent.Status.Kind.SHELF_FAILED -> true
+            else -> enabled.batteryAlerts
+        }
+        if (!allowed) return
+        // Flipping the ringer switch repeatedly replaces the previous moment instead of queueing.
+        transientQueue.removeAll { it.content is IslandContent.Status }
+        if (currentTransient is IslandContent.Status) {
+            showNow(status, status.duration())
+            return
+        }
+        enqueueTransient(status, status.duration())
+    }
+
+    /** Headphones connected, or their battery level arrived a moment later. */
+    fun showDevice(device: IslandContent.Device) {
+        if (!enabled.devices) return
+        val showing = currentTransient as? IslandContent.Device
+        if (showing?.address == device.address) {
+            currentTransient = device
+            publish()
+            return
+        }
+        transientQueue.removeAll { (it.content as? IslandContent.Device)?.address == device.address }
+        enqueueTransient(device, DEVICE_MS)
+    }
+
+    /** Long-press on the idle island: quick controls, shown straight away. */
+    fun showControls(controls: IslandContent.Controls) = showNow(controls, CONTROLS_MS)
+
+    /** Refreshes the quick controls' toggle states if they're showing. */
+    fun updateControls(controls: IslandContent.Controls) {
+        if (currentTransient !is IslandContent.Controls) return
+        currentTransient = controls
+        publish()
+    }
+
+    /** Keeps the current transient up for another full duration, e.g. while it's being used. */
+    fun extendTransient() {
+        val c = currentTransient ?: return
+        if (!pinned) restartTimer(if (c is IslandContent.Controls) CONTROLS_MS else PEEK_MS)
+    }
+
+    /** Holds the current transient on screen (while the user types a reply). */
+    fun pinTransient(pin: Boolean) {
+        if (pinned == pin) return
+        pinned = pin
+        if (pin) handler.removeCallbacks(endTransient) else restartTimer(1_500)
+    }
+
+    /** Shows an empty pill so the user can see where it sits while calibrating. */
+    fun showPreview() {
+        if (currentTransient == IslandContent.Preview) {
+            restartTimer(2_500)
+            return
+        }
+        transientQueue.removeAll { it.content == IslandContent.Preview }
+        showNow(IslandContent.Preview, 2_500)
+    }
+
+    /** Called when the user dismisses or opens the transient content. */
+    fun dismissTransient() {
+        pinned = false
+        if (currentTransient != null) advanceTransient()
+    }
+
+    /** Puts [content] up immediately, ahead of anything queued. */
+    private fun showNow(content: IslandContent, durationMs: Long) {
+        pinned = false
+        transientQueue.addFirst(Transient(content, durationMs))
+        advanceTransient()
+    }
+
+    private fun enqueueTransient(content: IslandContent, durationMs: Long) {
+        transientQueue.addLast(Transient(content, durationMs))
+        if (currentTransient == null) {
+            advanceTransient()
+        } else {
+            // Something else is waiting: let the current peek finish sooner.
+            val shown = SystemClock.elapsedRealtime() - transientShownAt
+            if (currentTransient is IslandContent.Peek && !pinned) restartTimer((QUEUED_PEEK_MS - shown).coerceAtLeast(300))
+            publish()
+        }
+    }
+
+    private fun advanceTransient() {
+        handler.removeCallbacks(endTransient)
+        val next = transientQueue.removeFirstOrNull()
+        currentTransient = next?.content
+        transientShownAt = SystemClock.elapsedRealtime()
+        if (next != null) {
+            val waiting = transientQueue.isNotEmpty() && next.content is IslandContent.Peek
+            handler.postDelayed(endTransient, if (waiting) minOf(next.durationMs, QUEUED_PEEK_MS) else next.durationMs)
+        }
+        publish()
+    }
+
+    private fun restartTimer(durationMs: Long) {
+        handler.removeCallbacks(endTransient)
+        handler.postDelayed(endTransient, durationMs)
+    }
+
+    private fun IslandContent.Peek.duration() = if (compact) COMPACT_PEEK_MS else PEEK_MS
+
+    private fun IslandContent.Status.duration() = when (kind) {
+        IslandContent.Status.Kind.UNLOCK -> 1_400L
+        IslandContent.Status.Kind.LOW, IslandContent.Status.Kind.CRITICAL -> 4_000L
+        else -> 2_000L
+    }
+
+    // --- Selection ---------------------------------------------------------------------------
+
+    private fun select(): Snapshot {
+        val blocked = enabled.blocked
+        val media = media?.takeIf { enabled.media && it.packageName !in blocked }
+        val activities = buildList {
+            if (media?.isPlaying == true) add(media)
+            if (enabled.ongoing) addAll(ongoing.values.reversed().filter { it.packageName !in blocked })
+            if (media != null && !media.isPlaying) {
+                val left = mediaPausedAt + PAUSED_MEDIA_GRACE_MS - SystemClock.elapsedRealtime()
+                if (left > 0) {
+                    handler.removeCallbacks(reevaluate)
+                    handler.postDelayed(reevaluate, left)
+                    add(media)
+                }
+            }
+        }.sortedBy { if (it.packageName in enabled.priority) 0 else 1 } // Stable: keeps order otherwise.
+
+        val transient = currentTransient
+        val queuedPeeks = transientQueue.count { it.content is IslandContent.Peek }
+        if (transient != null) return Snapshot(primary = transient, queuedPeeks = queuedPeeks)
+        val primary = activities.getOrNull(0)
+        val secondary = activities.getOrNull(1)
+        val alert = alertKey?.takeIf { it == primary?.key || it == secondary?.key }
+        return Snapshot(primary, secondary, alert)
+    }
+
+    private fun publish() {
+        val next = select()
+        if (next == current) return
+        current = next
+        listeners.toList().forEach { it.onChanged(next) }
+    }
+}

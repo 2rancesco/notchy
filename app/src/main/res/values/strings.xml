@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Notchy</string>
+    <string name="tagline">Turn your camera hole into a live island.</string>
+
+    <string name="accessibility_service_label">Notchy island</string>
+    <string name="accessibility_service_description">Draws the Notchy island around your camera, above the status bar. Notchy also checks which app is open, whether the status bar is showing and where its icons are, so it can hide in excluded and fullscreen apps and avoid covering status icons. It never reads what\'s inside other apps.</string>
+
+    <string name="setup_title">Setup</string>
+    <string name="perm_accessibility">Island overlay</string>
+    <string name="perm_accessibility_desc">Accessibility permission, used only to draw above the status bar and to hide in fullscreen and excluded apps. Notchy never reads what\'s inside other apps.</string>
+    <string name="perm_notifications">Notification access</string>
+    <string name="perm_notifications_desc">Needed for music controls, notification peeks and live activities like timers and downloads. Nothing leaves your phone.</string>
+    <string name="enable">Enable</string>
+    <string name="enabled">Enabled</string>
+    <string name="restricted_hint">Toggle greyed out? Android blocks this for apps installed outside the Play Store. Open App info, tap ⋮ then \"Allow restricted settings\", and try again.</string>
+    <string name="open_app_info">Open App info</string>
+    <string name="disclosure_title">Allow accessibility access?</string>
+    <string name="disclosure_body">Notchy uses Android\'s Accessibility API for two things only:\n\n• Drawing the island above the status bar, which normal apps can\'t do.\n• Knowing which app is in front and whether the status bar is showing, so the island can hide in excluded and fullscreen apps.\n• Knowing where the status bar\'s icons are (their position only), so the island can avoid covering them.\n\nNotchy never reads, stores or shares what\'s inside other apps, and it has no internet permission.</string>
+    <string name="disclosure_continue">Continue to settings</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="show_title">Show in the island</string>
+    <string name="show_media">Music &amp; media</string>
+    <string name="show_notifications">Notification peeks</string>
+    <string name="show_charging">Charging</string>
+    <string name="show_ongoing">Live activities</string>
+    <string name="show_ongoing_desc">Timers, downloads, navigation, calls</string>
+    <string name="show_ringer">Ringer mode changes</string>
+    <string name="show_unlock">Unlock animation</string>
+    <string name="show_battery_alerts">Battery full &amp; low alerts</string>
+    <string name="show_idle_pill">Show pill when idle</string>
+    <string name="hide_fullscreen">Hide in fullscreen apps</string>
+    <string name="hide_content_locked">Hide notification content when locked</string>
+    <string name="new_notification">New notification</string>
+
+    <string name="position_title">Position</string>
+    <string name="position_desc">Line the island up with your camera. It appears while you drag.</string>
+    <string name="offset_x">Horizontal</string>
+    <string name="offset_y">Vertical</string>
+    <string name="size">Size</string>
+    <string name="reset">Reset</string>
+
+    <string name="show_devices">Earbuds &amp; headphones</string>
+    <string name="show_devices_desc">Name and battery when they connect. Needs Bluetooth permission.</string>
+    <string name="apps_title">Island apps</string>
+    <string name="apps_desc">Choose which apps can use the island, and which ones come first when several are active.</string>
+    <string name="allowed_apps">Allowed</string>
+    <string name="priority_apps">Priority</string>
+    <string name="allowed_all">All apps can use the island</string>
+    <plurals name="blocked_count">
+        <item quantity="one">%d app blocked</item>
+        <item quantity="other">%d apps blocked</item>
+    </plurals>
+    <plurals name="priority_count">
+        <item quantity="one">%d priority app</item>
+        <item quantity="other">%d priority apps</item>
+    </plurals>
+    <string name="excluded_title">Excluded apps</string>
+    <string name="excluded_none">The island shows everywhere</string>
+    <plurals name="excluded_count">
+        <item quantity="one">Hidden in %d app</item>
+        <item quantity="other">Hidden in %d apps</item>
+    </plurals>
+    <string name="choose">Choose</string>
+    <string name="done">Done</string>
+
+    <string name="test_island">Test the island</string>
+    <string name="test_needs_overlay">Enable the island overlay first.</string>
+    <string name="test_title">Hello from Notchy</string>
+    <string name="test_text">Your island is working. Tap me or swipe up.</string>
+
+    <string name="percent">%d%%</string>
+    <string name="ringer_ring">Ring</string>
+    <string name="ringer_vibrate">Vibrate</string>
+    <string name="ringer_silent">Silent</string>
+    <string name="battery_charged">Charged</string>
+    <string name="new_count">%d new</string>
+    <string name="more_count">+%d more</string>
+    <string name="reply">Reply</string>
+    <string name="reply_hint">Message</string>
+    <string name="send">Send</string>
+    <string name="sent">Sent</string>
+    <string name="control_torch">Flashlight</string>
+    <string name="control_dnd">Focus</string>
+    <string name="control_screenshot">Screenshot</string>
+    <string name="control_lock">Lock</string>
+    <string name="connected">Connected</string>
+    <string name="shelf_share_label">Notchy shelf</string>
+    <string name="shelf_added">Added to shelf</string>
+    <string name="shelf_failed">Couldn\'t add</string>
+    <string name="shelf_drop">Drop to add to shelf</string>
+    <string name="shelf_clear">Clear</string>
+    <string name="shelf_remove">Remove</string>
+    <string name="play_pause">Play or pause</string>
+    <string name="previous">Previous track</string>
+    <string name="next">Next track</string>
+</resources>

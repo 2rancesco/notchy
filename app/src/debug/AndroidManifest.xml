@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Only the debug test activity posts notifications. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <application>
+        <!-- Debug-only: an immersive screen for testing the island's fullscreen hiding. -->
+        <activity
+            android:name=".FullscreenTestActivity"
+            android:exported="true" />
+        <!-- Debug-only: posts a fake live activity (countdown with actions) for testing. -->
+        <activity
+            android:name=".LiveActivityTestActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <receiver
+            android:name=".LiveActivityTestActivity$StopReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".LiveActivityTestActivity$ReplyReceiver"
+            android:exported="false" />
+        <!-- Debug-only: drag-and-drop playground for the shelf. -->
+        <activity
+            android:name=".DragTestActivity"
+            android:exported="true" />
+    </application>
+</manifest>
