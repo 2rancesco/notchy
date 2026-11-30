@@ -71,6 +71,11 @@
     <string name="test_text">Your island is working. Tap me or swipe up.</string>
     <string name="test_message">Test message</string>
     <string name="customize">Customize everything</string>
+    <string name="general_settings_title">General settings</string>
+    <string name="general_settings_desc">Fine-tune the island's appearance, notifications, controls, gestures and behaviour.</string>
+    <string name="music_settings_title">Music player</string>
+    <string name="music_settings_desc">Album artwork, progress, waveform and paused playback settings.</string>
+    <string name="music_settings_action">Appearance &amp; controls</string>
     <string name="test_message_title">Marco</string>
     <string name="test_message_text">Hey! Are we still on for tonight? 🍕</string>
     <string name="quickshot_saved">Saved</string>
