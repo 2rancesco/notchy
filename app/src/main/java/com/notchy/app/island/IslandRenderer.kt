@@ -31,6 +31,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.TextClock
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.scale
 import androidx.core.view.updateLayoutParams
@@ -657,6 +658,7 @@ class IslandRenderer(
     private inner class PeekCard(val root: View) {
         private val icon: ImageView = root.findViewById(R.id.icon)
         private val textColumn: View = root.findViewById(R.id.textColumn)
+        private val contextTime: TextClock = root.findViewById(R.id.contextTime)
         private val title: TextView = root.findViewById(R.id.title)
         private val badge: TextView = root.findViewById(R.id.badge)
         private val text: TextView = root.findViewById(R.id.text)
@@ -702,7 +704,17 @@ class IslandRenderer(
             } else {
                 icon.showLogo(p.logo, readableAccent(p.accentColor))
             }
-            textColumn.setPadding(0, cameraClearance(g), 0, 0)
+            val clearance = cameraClearance(g)
+            textColumn.setPadding(0, clearance, 0, 0)
+            // Overlay the live clock in the camera's upper-right corner. Size it to the
+            // available half-width so it never crosses the camera or creates another line.
+            val cameraInset = expandedTopInset(g)
+            val cornerWidth = (g.expandedWidth / 2f - g.expandedMargin - dp(4f)).toInt()
+                .coerceAtLeast(dp(72f))
+            contextTime.maxWidth = min(dp(156f), cornerWidth)
+            contextTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (cornerWidth < dp(90f)) 9f else 10f)
+            contextTime.visibility = if (cameraInset > 0 || clearance > 0) View.VISIBLE else View.GONE
+            contextTime.translationY = -cameraInset.toFloat()
             icon.visibility = if (Tweaks.b("peek_avatar")) View.VISIBLE else View.GONE
             icon.updateLayoutParams<ViewGroup.LayoutParams> {
                 width = dp(Tweaks.f("peek_icon_dp").toInt())
