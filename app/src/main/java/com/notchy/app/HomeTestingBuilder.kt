@@ -105,7 +105,7 @@ class HomeTestingBuilder(
     private fun rowParams(topMargin: Int) = LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,
         ViewGroup.LayoutParams.WRAP_CONTENT,
-    ).apply { topMargin = dp(topMargin) }
+    ).apply { this.topMargin = dp(topMargin) }
 
     private fun weightedButtonParams(startMargin: Int = 0) = LinearLayout.LayoutParams(
         0,
