@@ -118,17 +118,16 @@ sealed interface IslandContent {
         override val packageName: String? get() = null
     }
 
-    /** Quick controls, opened by long-pressing the idle island. */
+    /** Quick controls (flashlight, quick shot, screenshot, lock), opened by long-pressing the idle island. */
     data class Controls(
         val torchOn: Boolean,
-        val dndOn: Boolean,
         val torchAvailable: Boolean,
         /** The drop shelf, shown under the controls. */
         val shelf: List<Shelf.Item> = emptyList(),
         /** Opened because something is being dragged: the island is a drop target. */
         val dropTarget: Boolean = false,
     ) : IslandContent {
-        enum class Action { TORCH, DND, SCREENSHOT, LOCK }
+        enum class Action { TORCH, QUICKSHOT, SCREENSHOT, LOCK }
 
         override val key get() = "controls"
         override val packageName: String? get() = null
@@ -141,7 +140,7 @@ sealed interface IslandContent {
 
     /** A brief system moment: ringer mode change, unlock, battery full or low. */
     data class Status(val kind: Kind, val text: String = "") : IslandContent {
-        enum class Kind { RING, VIBRATE, SILENT, UNLOCK, FULL, LOW, CRITICAL, SHELF, SHELF_FAILED }
+        enum class Kind { RING, VIBRATE, SILENT, UNLOCK, FULL, LOW, CRITICAL, SHELF, SHELF_FAILED, CAMERA }
 
         override val key get() = "status:$kind"
         override val packageName: String? get() = null

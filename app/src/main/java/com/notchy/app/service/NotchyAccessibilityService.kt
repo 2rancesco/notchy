@@ -39,6 +39,7 @@ import android.view.inputmethod.InputMethodManager
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import com.notchy.app.Prefs
+import com.notchy.app.QuickShotActivity
 import com.notchy.app.R
 import com.notchy.app.island.IslandContent
 import com.notchy.app.island.IslandStore
@@ -250,7 +251,6 @@ class NotchyAccessibilityService : AccessibilityService(), IslandView.Host {
 
     private fun controlsState(dropTarget: Boolean = false) = IslandContent.Controls(
         torchOn = torchOn,
-        dndOn = NotchyNotificationListener.isDndOn(),
         torchAvailable = torchCameraId != null,
         shelf = Shelf.items,
         dropTarget = dropTarget,
@@ -364,9 +364,9 @@ class NotchyAccessibilityService : AccessibilityService(), IslandView.Host {
                 runCatching { getSystemService(CameraManager::class.java).setTorchMode(id, !torchOn) }
             }
 
-            IslandContent.Controls.Action.DND -> {
-                NotchyNotificationListener.setDnd(!NotchyNotificationListener.isDndOn())
-                handler.postDelayed({ IslandStore.updateControls(controlsState()) }, 300)
+            IslandContent.Controls.Action.QUICKSHOT -> {
+                IslandStore.dismissTransient()
+                startQuickShot()
             }
 
             // Close the panel first so it isn't in the screenshot.
@@ -380,6 +380,39 @@ class NotchyAccessibilityService : AccessibilityService(), IslandView.Host {
                 performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
             }
         }
+    }
+
+    // --- Quick shot --------------------------------------------------------------------------
+
+    /** Counts 3-2-1 on the island, then hands over to [QuickShotActivity] to take the photo. */
+    private var quickShotRunning = false
+
+    private fun startQuickShot() {
+        if (quickShotRunning) return
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            // The activity asks for the permission; the next tap on Quick shot then works.
+            launchQuickShot(permissionOnly = true)
+            return
+        }
+        quickShotRunning = true
+        quickShotCountdown(QUICK_SHOT_SECONDS)
+    }
+
+    private fun quickShotCountdown(left: Int) {
+        if (left <= 0) {
+            quickShotRunning = false
+            launchQuickShot(permissionOnly = false)
+            return
+        }
+        IslandStore.showStatus(IslandContent.Status(IslandContent.Status.Kind.CAMERA, left.toString()))
+        handler.postDelayed({ quickShotCountdown(left - 1) }, 1_000)
+    }
+
+    private fun launchQuickShot(permissionOnly: Boolean) {
+        val intent = Intent(this, QuickShotActivity::class.java)
+            .putExtra(QuickShotActivity.EXTRA_PERMISSION_ONLY, permissionOnly)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        runCatching { startActivity(intent) }
     }
 
     // --- Replies -----------------------------------------------------------------------------
@@ -497,16 +530,14 @@ class NotchyAccessibilityService : AccessibilityService(), IslandView.Host {
         touchView = null
     }
 
+    // The island no longer reacts to the status bar icons: it always keeps the same position
+    // and shape around the camera. (Scanning is off; [StatusBarScanner] is simply not called.)
     private fun scheduleStatusBarScan() {
         handler.removeCallbacks(statusBarScan)
-        handler.post(statusBarScan)
     }
 
     private fun scanStatusBar() {
-        val g = geometry ?: return
-        val view = island ?: return
-        if (!g.isPortrait || !statusBarVisible) return
-        view.freeSpan = runCatching { StatusBarScanner.freeSpan(windows, g) }.getOrNull()
+        island?.freeSpan = null
     }
 
     private fun updateGeometry() {
@@ -619,6 +650,9 @@ class NotchyAccessibilityService : AccessibilityService(), IslandView.Host {
         private const val SYSTEM_UI = "com.android.systemui"
         private const val MAX_ISLAND_HEIGHT_DP = 300f
         private const val STATUS_BAR_SCAN_MS = 2_000L
+
+        /** Quick shot: seconds between the tap and the photo. */
+        private const val QUICK_SHOT_SECONDS = 3
         private val LOW_BATTERY_THRESHOLDS = listOf(10, 20)
 
         /** Marks drags that started from the shelf, so the island doesn't catch its own drag. */

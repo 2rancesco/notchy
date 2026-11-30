@@ -488,7 +488,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
             Mode.EXPANDED -> {
                 measureExpanded(g)
                 val h = maxOf(expandedSlot.measuredHeight.toFloat(), g.compactHeight * 2, expandedHeightFloor)
-                floatArrayOf(g.screenWidth / 2f, g.expandedWidth, h, 1f)
+                floatArrayOf(g.screenWidth / 2f, expandedWidthOf(g), h, 1f)
             }
         }
         return shape + (if (mode == Mode.EXPANDED) g.expandedTop else g.top)
@@ -523,6 +523,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         mode = resolveMode()
 
         val expanded = expandedContent().takeIf { mode == Mode.EXPANDED }
+        if (expanded != null) peekExpanded = expanded is IslandContent.Peek
         if (expanded != null) expandedSlot.show(renderer.bindExpanded(expanded, g))
         if (expanded?.key != floorKey) {
             floorKey = expanded?.key
@@ -667,10 +668,17 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
 
     private fun measureExpanded(g: NotchGeometry) {
         expandedSlot.measure(
-            MeasureSpec.makeMeasureSpec(g.expandedWidth.toInt(), MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(expandedWidthOf(g).toInt(), MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
         )
     }
+
+    /** True while the expanded card is a notification pop-up, which is narrower than the others. */
+    private var peekExpanded = false
+
+    /** Notification pop-ups are a small pill; media, timers and controls keep the full width. */
+    private fun expandedWidthOf(g: NotchGeometry): Float =
+        if (peekExpanded) min(g.expandedWidth, dp(PEEK_WIDTH_DP)) else g.expandedWidth
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec))
@@ -695,7 +703,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         val g = geometry ?: return
         val a = arrangement ?: return
-        val expandedLeft = ((g.screenWidth - g.expandedWidth) / 2).toInt()
+        val expandedLeft = ((g.screenWidth - expandedWidthOf(g)) / 2).toInt()
         val expandedTop = g.expandedTop.toInt()
         expandedSlot.layout(expandedLeft, expandedTop, expandedLeft + expandedSlot.measuredWidth, expandedTop + expandedSlot.measuredHeight)
         expandedSlot.pivotX = expandedSlot.measuredWidth / 2f
@@ -920,6 +928,9 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     private companion object {
         const val AUTO_COLLAPSE_MS = 6_000L
         const val SENT_MS = 1_200L
+
+        /** Width of the notification pop-up, in dp. */
+        const val PEEK_WIDTH_DP = 280f
         val UNSPECIFIED = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
     }
 }

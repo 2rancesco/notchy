@@ -4,6 +4,12 @@
     <!-- Earbuds pop-up: device name and battery level (optional, asked for in settings). -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
+    <!-- Quick shot: a photo with the main camera from the quick controls. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
     <!-- Lets the excluded-apps picker list launchable apps without QUERY_ALL_PACKAGES. -->
     <queries>
         <intent>
@@ -46,6 +52,14 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
         </service>
+
+        <!-- Quick shot: invisible screen that takes the photo (the camera needs a foreground app). -->
+        <activity
+            android:name=".QuickShotActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- "Notchy shelf" in the share sheet. -->
         <activity

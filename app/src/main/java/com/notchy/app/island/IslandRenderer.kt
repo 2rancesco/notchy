@@ -363,6 +363,22 @@ class IslandRenderer(
     private fun concentricRadius(g: NotchGeometry) = g.expandedCornerRadius - g.expandedMargin
 
     private inner class MediaCard(val root: View) {
+        // Android-style player: the album cover fills the whole card, under a dark scrim so the
+        // text and buttons stay readable. [frame] holds cover, scrim and the controls, and
+        // bleeds out over the island's inner margin so the cover reaches the pill's edges.
+        private val frame = FrameLayout(context)
+        private val cover = object : ImageView(context) {
+            // Size from the layout only: a big bitmap must not stretch the card.
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                setMeasuredDimension(View.getDefaultSize(0, widthMeasureSpec), View.getDefaultSize(0, heightMeasureSpec))
+            }
+        }.apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        private val scrim = View(context).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.argb(200, 0, 0, 0), Color.argb(130, 0, 0, 0), Color.argb(80, 0, 0, 0)),
+            )
+        }
         private val art: ImageView = root.findViewById(R.id.art)
         private val textColumn: View = root.findViewById(R.id.textColumn)
         private val title: TextView = root.findViewById(R.id.title)
@@ -387,6 +403,12 @@ class IslandRenderer(
         }
 
         init {
+            // The cover is the background now, so the small square thumbnail goes away.
+            art.visibility = View.GONE
+            frame.layoutParams = FrameLayout.LayoutParams(MATCH, WRAP)
+            frame.addView(cover, FrameLayout.LayoutParams(MATCH, MATCH))
+            frame.addView(scrim, FrameLayout.LayoutParams(MATCH, MATCH))
+            frame.addView(root, FrameLayout.LayoutParams(MATCH, WRAP))
             art.clipToOutline = true
             waveformSlot.addView(wave)
             playPause.setOnClickListener {
@@ -426,6 +448,11 @@ class IslandRenderer(
             bound = m
 
             art.outlineProvider = roundedOutline(concentricRadius(g))
+            // The island pads its content by its margin; the frame cancels that out so the cover
+            // reaches the edges, and the controls get the same padding back inside it.
+            val pad = g.expandedMargin.toInt()
+            (frame.layoutParams as FrameLayout.LayoutParams).setMargins(-pad, -pad, -pad, -pad)
+            (root.layoutParams as FrameLayout.LayoutParams).setMargins(pad, pad, pad, pad)
             textColumn.setPadding(0, cameraClearance(g), 0, 0)
             waveformSlot.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 topMargin = besideCamera(g, dp(20))
@@ -436,6 +463,8 @@ class IslandRenderer(
                 title.text = m.title
                 artist.text = m.artist
                 art.setImageBitmap(m.art)
+                cover.setImageBitmap(m.art)
+                scrim.visibility = if (m.art != null) View.VISIBLE else View.GONE
             }
             // Apple: animate content updates (content-replace) rather than swapping abruptly.
             if (trackChanged && root.isShown) {
@@ -463,7 +492,7 @@ class IslandRenderer(
             seek.max = (m.durationMs / 1000).toInt()
             updatePosition()
             restartTicker()
-            return root
+            return frame
         }
 
         private fun restartTicker() {
@@ -598,6 +627,14 @@ class IslandRenderer(
             private set
 
         init {
+            // Minimal pop-up: small avatar, one line of text, no reply row.
+            icon.updateLayoutParams<ViewGroup.LayoutParams> {
+                width = dp(PEEK_ICON_DP)
+                height = dp(PEEK_ICON_DP)
+            }
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            text.maxLines = 1
             // Large icons are usually contact photos; round them like avatars.
             icon.clipToOutline = true
             icon.outlineProvider = roundedOutline(fraction = 0.5f)
@@ -632,12 +669,16 @@ class IslandRenderer(
             badge.visibility = if (badge.text.isEmpty()) View.GONE else View.VISIBLE
 
             input.hint = p.reply?.label ?: context.getString(R.string.reply_hint)
-            if (sent.visibility != View.VISIBLE) {
+            if (!SHOW_PEEK_REPLY) {
+                replyRow.visibility = View.GONE
+                composeRow.visibility = View.GONE
+                sent.visibility = View.GONE
+            } else if (sent.visibility != View.VISIBLE) {
                 replyRow.visibility = if (p.reply != null && !composing) View.VISIBLE else View.GONE
                 composeRow.visibility = if (composing) View.VISIBLE else View.GONE
             }
             chips.removeAllViews()
-            p.smartReplies.forEachIndexed { index, suggestion ->
+            if (SHOW_PEEK_REPLY) p.smartReplies.forEachIndexed { index, suggestion ->
                 chips.addView(
                     TextView(context).apply {
                         text = suggestion
@@ -694,11 +735,11 @@ class IslandRenderer(
         }
     }
 
-    /** Flashlight, Focus (Do Not Disturb), screenshot and lock: one tap each. */
+    /** Flashlight, quick shot, screenshot and lock: one tap each. */
     private inner class ControlsCard(val root: View) {
         private val buttons = mapOf(
             IslandContent.Controls.Action.TORCH to Triple(R.id.torch, R.drawable.ic_flashlight, R.string.control_torch),
-            IslandContent.Controls.Action.DND to Triple(R.id.dnd, R.drawable.ic_moon, R.string.control_dnd),
+            IslandContent.Controls.Action.QUICKSHOT to Triple(R.id.dnd, R.drawable.ic_camera, R.string.control_quickshot),
             IslandContent.Controls.Action.SCREENSHOT to Triple(R.id.screenshot, R.drawable.ic_screenshot, R.string.control_screenshot),
             IslandContent.Controls.Action.LOCK to Triple(R.id.lock, R.drawable.ic_lock, R.string.control_lock),
         ).mapValues { (action, spec) ->
@@ -728,7 +769,7 @@ class IslandRenderer(
             shelfRow.visibility = if (c.shelf.isEmpty()) View.GONE else View.VISIBLE
             bindShelf(c.shelf)
             style(IslandContent.Controls.Action.TORCH, active = c.torchOn, activeColor = TORCH_YELLOW)
-            style(IslandContent.Controls.Action.DND, active = c.dndOn, activeColor = FOCUS_PURPLE)
+            style(IslandContent.Controls.Action.QUICKSHOT, active = false, activeColor = 0)
             style(IslandContent.Controls.Action.SCREENSHOT, active = false, activeColor = 0)
             style(IslandContent.Controls.Action.LOCK, active = false, activeColor = 0)
             buttons.getValue(IslandContent.Controls.Action.TORCH).visibility =
@@ -870,6 +911,7 @@ class IslandRenderer(
         IslandContent.Status.Kind.CRITICAL -> R.drawable.ic_battery_alert to ALERT_RED
         IslandContent.Status.Kind.SHELF -> R.drawable.ic_shelf to SHELF_BLUE
         IslandContent.Status.Kind.SHELF_FAILED -> R.drawable.ic_shelf to ALERT_RED
+        IslandContent.Status.Kind.CAMERA -> R.drawable.ic_camera to Color.WHITE
     }
 
     /** The padlock springs open, like Face ID unlocking on iPhone. */
@@ -940,6 +982,10 @@ class IslandRenderer(
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private val UNSPECIFIED = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         private const val SHELF_TILE_DP = 60
+
+        /** Notification pop-up: avatar size, and whether the reply row / quick replies show. */
+        private const val PEEK_ICON_DP = 34
+        private const val SHOW_PEEK_REPLY = false
         private const val LEADING = Gravity.END
         private const val TRAILING = Gravity.START
         private val CHARGING_GREEN = Color.rgb(48, 209, 88)
@@ -948,7 +994,6 @@ class IslandRenderer(
         private val ALERT_RED = Color.rgb(255, 69, 58)
         private val LOW_ORANGE = Color.rgb(255, 159, 10)
         private val TORCH_YELLOW = Color.rgb(255, 214, 10)
-        private val FOCUS_PURPLE = Color.rgb(94, 92, 230)
         private val SHELF_BLUE = Color.rgb(100, 210, 255)
 
         /** Brightens and saturates [color] so it reads on the black island. */

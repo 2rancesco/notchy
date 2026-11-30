@@ -194,7 +194,7 @@ object IslandStore {
         val allowed = when (status.kind) {
             IslandContent.Status.Kind.RING, IslandContent.Status.Kind.VIBRATE, IslandContent.Status.Kind.SILENT -> enabled.ringer
             IslandContent.Status.Kind.UNLOCK -> enabled.unlock
-            IslandContent.Status.Kind.SHELF, IslandContent.Status.Kind.SHELF_FAILED -> true
+            IslandContent.Status.Kind.SHELF, IslandContent.Status.Kind.SHELF_FAILED, IslandContent.Status.Kind.CAMERA -> true
             else -> enabled.batteryAlerts
         }
         if (!allowed) return

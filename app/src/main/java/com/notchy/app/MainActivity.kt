@@ -5,6 +5,12 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
@@ -68,6 +74,7 @@ class MainActivity : AppCompatActivity() {
         setUpCalibration()
         setUpExcludedApps()
         binding.testIsland.setOnClickListener { testIsland() }
+        binding.testMessage.setOnClickListener { testMessage() }
     }
 
     /**
@@ -281,6 +288,8 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val ART_HOLD_MS = 700L
         const val ART_FADE_MS = 380L
+        const val WHATSAPP_PACKAGE = "com.whatsapp"
+        const val WHATSAPP_GREEN = 0xFF25D366.toInt()
     }
 
     private fun testIsland() {
@@ -299,5 +308,42 @@ class MainActivity : AppCompatActivity() {
             ),
             force = true,
         )
+    }
+
+    /** A made-up WhatsApp message, to see how a chat notification looks on the island. */
+    private fun testMessage() {
+        if (!NotchyAccessibilityService.isRunning) {
+            Toast.makeText(this, R.string.test_needs_overlay, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val title = getString(R.string.test_message_title)
+        IslandStore.showPeek(
+            IslandContent.Peek(
+                notificationKey = "notchy-test-message-${SystemClock.uptimeMillis()}",
+                packageName = WHATSAPP_PACKAGE,
+                icon = fakeAvatar(title.first().uppercase()),
+                title = title,
+                text = getString(R.string.test_message_text),
+                contentIntent = null,
+                accentColor = WHATSAPP_GREEN,
+            ),
+            force = true,
+        )
+    }
+
+    /** A round green contact "photo" with the sender's initial. */
+    private fun fakeAvatar(initial: String): Drawable {
+        val size = 192
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = WHATSAPP_GREEN
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+        paint.color = Color.WHITE
+        paint.textSize = size * 0.5f
+        paint.textAlign = Paint.Align.CENTER
+        paint.isFakeBoldText = true
+        canvas.drawText(initial, size / 2f, size / 2f - (paint.descent() + paint.ascent()) / 2f, paint)
+        return BitmapDrawable(resources, bitmap)
     }
 }

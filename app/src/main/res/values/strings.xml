@@ -69,6 +69,13 @@
     <string name="test_needs_overlay">Enable the island overlay first.</string>
     <string name="test_title">Hello from Notchy</string>
     <string name="test_text">Your island is working. Tap me or swipe up.</string>
+    <string name="test_message">Test message</string>
+    <string name="test_message_title">Marco</string>
+    <string name="test_message_text">Hey! Are we still on for tonight? 🍕</string>
+    <string name="quickshot_saved">Saved</string>
+    <string name="quickshot_failed">Camera error</string>
+    <string name="quickshot_allowed">Camera allowed</string>
+    <string name="quickshot_denied">No camera access</string>
 
     <string name="percent">%d%%</string>
     <string name="ringer_ring">Ring</string>
@@ -82,7 +89,7 @@
     <string name="send">Send</string>
     <string name="sent">Sent</string>
     <string name="control_torch">Flashlight</string>
-    <string name="control_dnd">Focus</string>
+    <string name="control_quickshot">Quick shot</string>
     <string name="control_screenshot">Screenshot</string>
     <string name="control_lock">Lock</string>
     <string name="connected">Connected</string>
