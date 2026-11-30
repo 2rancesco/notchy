@@ -1,8 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical">
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <LinearLayout
+        android:id="@+id/content"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -22,20 +31,6 @@
             android:layout_marginStart="12dp"
             android:layout_weight="1"
             android:orientation="vertical">
-
-            <!-- This occupies the upper corner left open by the camera-clearance inset. -->
-            <TextClock
-                android:id="@+id/contextTime"
-                style="@style/IslandText.Time"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="7dp"
-                android:ellipsize="end"
-                android:format12Hour="EEE, d MMM · h:mm a"
-                android:format24Hour="EEE, d MMM · HH:mm"
-                android:gravity="end"
-                android:includeFontPadding="false"
-                android:maxLines="1" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -140,4 +135,22 @@
         android:text="@string/sent"
         android:textColor="#FF30D158"
         android:visibility="gone" />
-</LinearLayout>
+    </LinearLayout>
+
+    <!-- Floating time label in the camera-side corner; it does not add a message line. -->
+    <TextClock
+        android:id="@+id/contextTime"
+        style="@style/IslandText.Time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:ellipsize="end"
+        android:format12Hour="d MMM · h:mm a"
+        android:format24Hour="d MMM · HH:mm"
+        android:gravity="end"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:maxWidth="156dp"
+        android:singleLine="true"
+        android:textSize="10sp" />
+</FrameLayout>
