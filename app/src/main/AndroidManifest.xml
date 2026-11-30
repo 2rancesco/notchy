@@ -53,12 +53,6 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
-        <!-- Customize everything: every option of the island. -->
-        <activity
-            android:name=".CustomizeActivity"
-            android:exported="false"
-            android:label="Customize" />
-
         <!-- Quick shot: invisible screen that takes the photo (the camera needs a foreground app). -->
         <activity
             android:name=".QuickShotActivity"

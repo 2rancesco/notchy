@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import org.json.JSONObject
 
 /**
- * Every customisable value in one place: the Customize screen is generated from [defs], and
+ * Every customisable value in one place: homepage controls are generated from [defs], and
  * the island reads the live values through [b], [f], [i], [ms] and [s]. Every default equals
  * Notchy's original behaviour, so nothing changes until the user edits something.
  */
@@ -43,12 +43,12 @@ object Tweaks {
     private fun tx(key: String, group: String, title: String, default: String) =
         Def(key, Kind.TEXT, group, title, default)
 
-    private const val LOOK = "Look"
-    private const val POPUP = "Notification pop-up"
+    private const val LOOK = "Appearance"
+    private const val POPUP = "Notifications"
     private const val LIVE = "Live activities"
     private const val MUSIC = "Music player"
     private const val CONTROLS = "Quick controls"
-    private const val SHOT = "Quick shot"
+    private const val SHOT = "Quick Shot"
     private const val ANIM = "Animation & feedback"
     private const val TIMING = "Timing"
     private const val GESTURES = "Gestures"
@@ -194,36 +194,7 @@ object Tweaks {
         e.apply()
     }
 
-    // --- Presets, backup ---------------------------------------------------------------------
-
-    val presets: Map<String, Map<String, Any>> = linkedMapOf(
-        "iOS (default)" to emptyMap(),
-        "Material (old look)" to mapOf(
-            "style_ios" to false, "media_cover" to true, "corner_radius" to 34f, "expanded_margin" to 14f,
-        ),
-        "Glass" to mapOf(
-            "island_opacity" to 80f, "keyline_mode" to 3, "keyline_color" to 0x66FFFFFF, "keyline_width" to 1f,
-        ),
-        "Neon" to mapOf(
-            "island_color" to 0xFF05060A.toInt(), "keyline_mode" to 3, "keyline_color" to 0xFF00E5FF.toInt(),
-            "keyline_width" to 2f, "keyline_opacity" to 220f, "anim_bounce" to 0.6f,
-        ),
-        "Midnight" to mapOf("island_color" to 0xFF0B1020.toInt(), "keyline_mode" to 1),
-        "Tiny" to mapOf(
-            "peek_width" to 240f, "peek_icon_dp" to 28f, "text_scale" to 88f, "expanded_margin" to 11f, "corner_radius" to 28f,
-        ),
-        "Big & bold" to mapOf(
-            "text_scale" to 120f, "peek_width" to 340f, "peek_lines" to 2f, "peek_icon_dp" to 44f, "corner_radius" to 40f,
-        ),
-        "Calm" to mapOf("anim_speed" to 60f, "anim_bounce" to 1f, "haptics" to false),
-        "Snappy" to mapOf("anim_speed" to 180f, "anim_bounce" to 0.7f, "peek_s" to 3f),
-    )
-
-    fun applyPreset(name: String) {
-        val preset = presets[name] ?: return
-        resetAll()
-        preset.forEach { (k, v) -> put(k, v) }
-    }
+    // --- JSON backup -------------------------------------------------------------------------
 
     /** Only the values the user changed, as JSON. */
     fun exportJson(): String {

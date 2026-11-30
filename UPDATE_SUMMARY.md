@@ -1,21 +1,28 @@
 # Update summary
 
-This update is published on the `feat/settings-and-island-polish` feature branch.
+## Theme consistency
+- Rebuilt generated settings cards using the same `Widget.Material3.CardView.Filled` style as the existing homepage sections.
+- Reused the homepage `SettingSwitch` style and Material 3 tonal action buttons.
+- Applied the app theme's text appearances and `colorOnSurfaceVariant` / outline theme attributes rather than hard-coded black, white and grey text styling.
+- Kept card padding, radius, vertical spacing and typography aligned with the existing Setup, Show, Position and app cards.
 
-## Settings and navigation
-- Moved **Customize everything** into a dedicated **General settings** card on the home screen.
-- Removed the duplicate Position & size controls from the advanced customisation page; the home-screen Position sliders remain the single place to calibrate the island.
-- Added a **Music player** subsection directly under the **Music & media** switch. It opens only the media-specific controls, keeping the player options next to the setting that enables them.
-- General customisation excludes the Music player subsection, so the same player controls are not presented in two places.
+## Settings category order
+1. Appearance
+2. Notifications
+3. Live activities
+4. Quick controls
+5. Quick Shot
+6. Gestures
+7. Animation & feedback
+8. Timing
 
-## Island layout and visual fixes
-- Quick Shot countdown status now keeps the natural width of its camera icon and countdown digit instead of balancing both sides to an unnecessarily wide capsule.
-- Message cards now use the camera-clearance space for a live date-and-time label. The clock follows the device's locale and 12/24-hour preference.
+Music player options remain directly beneath the Music & media switch. Existing homepage controls for visibility, position, app allow/priority and exclusions remain the single source of truth.
+
+## Settings backup
+- Removed Presets entirely from the UI and settings model.
+- Replaced clipboard copy/paste actions with **Save settings** and **Import settings** using Android's document picker and a JSON file.
+- Kept **Reset settings** with a confirmation step. Position calibration remains separate and can still be reset in the Position section.
+- Removed the obsolete CustomizeActivity registration and source file.
 
 ## Documentation
-- Replaced the README with current project information, setup steps, settings navigation, permissions, build instructions, project structure, API usage and troubleshooting.
-- Added this update summary for the feature branch.
-
-## Verification
-- Source changes were checked against the existing view-binding IDs, settings keys, layouts and project structure.
-- An Android Gradle build has not been run in this editing environment. Run `gradlew.bat assembleDebug` on Windows or `./gradlew assembleDebug` on macOS/Linux with JDK 17 and Android SDK 36 installed before publishing a release APK.
+- Updated the README and project structure to match the final homepage settings layout.

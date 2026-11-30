@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
@@ -49,6 +50,18 @@ class MainActivity : AppCompatActivity() {
         binding.switchDevices.isChecked = granted
     }
 
+    private val saveSettingsFile = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) saveSettingsTo(uri)
+    }
+
+    private val importSettingsFile = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) importSettingsFrom(uri)
+    }
+
     private fun hasBluetoothPermission() =
         checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
@@ -76,6 +89,8 @@ class MainActivity : AppCompatActivity() {
             this,
             binding.advancedSettingsContainer,
             binding.musicSettingsContainer,
+            onSaveSettings = { saveSettingsFile.launch("notchy-settings.json") },
+            onImportSettings = { importSettingsFile.launch(arrayOf("application/json", "text/plain")) },
         )
         homeSettingsBuilder.render()
         setUpCalibration()
@@ -225,6 +240,39 @@ class MainActivity : AppCompatActivity() {
         binding.sliderY.value = prefs.offsetYDp.coerceIn(binding.sliderY.valueFrom, binding.sliderY.valueTo)
         binding.sliderSize.value = (prefs.sizeScale * 100f / 5f).let { Math.round(it) * 5f }
             .coerceIn(binding.sliderSize.valueFrom, binding.sliderSize.valueTo)
+    }
+
+    private fun saveSettingsTo(uri: Uri) {
+        val saved = runCatching {
+            val output = contentResolver.openOutputStream(uri) ?: error("Unable to open the selected file.")
+            output.bufferedWriter(Charsets.UTF_8).use { it.write(Tweaks.exportJson()) }
+        }.isSuccess
+        Toast.makeText(
+            this,
+            if (saved) R.string.home_settings_saved else R.string.home_settings_save_failed,
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
+    private fun importSettingsFrom(uri: Uri) {
+        val imported = runCatching {
+            val input = contentResolver.openInputStream(uri) ?: error("Unable to read the selected file.")
+            input.bufferedReader(Charsets.UTF_8).use { Tweaks.importJson(it.readText()) }
+        }.getOrElse { -1 }
+
+        if (imported < 0) {
+            Toast.makeText(this, R.string.home_settings_import_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        homeSettingsBuilder.render()
+        loadCalibration()
+        IslandStore.showPreview()
+        Toast.makeText(
+            this,
+            getString(R.string.home_settings_imported, imported),
+            Toast.LENGTH_SHORT,
+        ).show()
     }
 
     private fun setUpExcludedApps() {
