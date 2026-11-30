@@ -49,6 +49,7 @@ jobs:
           path: notchy.apk
 
       - name: Publish as the latest release
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
