@@ -105,17 +105,17 @@
     <string name="test_device_name">Notchy Buds Pro</string>
     <string name="test_media_title">Midnight City</string>
     <string name="test_media_artist">M83</string>
-    <string name="test_media_album">Hurry Up, We&apos;re Dreaming</string>
+    <string name="test_media_album">Hurry Up and Were Dreaming</string>
 
     <string name="testing_title">Testing</string>
-    <string name="testing_description">Preview the island&apos;s main events without waiting for real notifications or system changes. Test previews temporarily bypass the related display switches.</string>
+    <string name="testing_description">Preview island events without waiting for real notifications or system changes. Test previews temporarily bypass the related display switches.</string>
     <string name="testing_choose">Choose a preview</string>
     <string name="testing_run">Run preview</string>
     <string name="testing_run_all">Run all previews</string>
     <string name="testing_stop">Stop preview run</string>
     <string name="testing_demo_started">Starting the full preview run</string>
     <string name="testing_demo_finished">All island previews completed</string>
-    <string name="testing_real_device_note">Lock-screen privacy and fullscreen hiding use Android&apos;s real device state. Test those two by locking your phone or opening a fullscreen app.</string>
+    <string name="testing_real_device_note">Lock-screen privacy and fullscreen hiding use the real device state on Android. Test those two by locking your phone or opening a fullscreen app.</string>
 
     <string name="test_scenario_media">Music &amp; media</string>
     <string name="test_scenario_notification">Notification peek</string>
