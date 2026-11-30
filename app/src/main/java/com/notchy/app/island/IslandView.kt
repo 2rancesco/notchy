@@ -415,6 +415,10 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         val leading = widthOf(leadingView)
         val trailing = widthOf(trailingView)
         val minimal = secondary != null
+        // The Quick Shot countdown is a compact camera icon plus a single digit. Do not
+        // artificially balance both sides to the icon width; that makes the pill look twice
+        // as wide as the content actually needs.
+        val preserveNaturalWidth = (primary as? IslandContent.Status)?.kind == IslandContent.Status.Kind.CAMERA
 
         val leadingWidth: Float
         var trailingWidth: Float
@@ -425,7 +429,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
             val side = leading.takeIf { it > 0f } ?: (h * 0.5f)
             leadingWidth = side
             trailingWidth = if (!minimal && side <= roomRight) side else 0f
-        } else if (max(leading, trailing) <= min(roomLeft, roomRight)) {
+        } else if (!preserveNaturalWidth && max(leading, trailing) <= min(roomLeft, roomRight)) {
             leadingWidth = max(leading, trailing)
             trailingWidth = leadingWidth
         } else {

@@ -76,6 +76,12 @@ class MainActivity : AppCompatActivity() {
         binding.testIsland.setOnClickListener { testIsland() }
         binding.testMessage.setOnClickListener { testMessage() }
         binding.customize.setOnClickListener { startActivity(Intent(this, CustomizeActivity::class.java)) }
+        binding.musicSettings.setOnClickListener {
+            startActivity(
+                Intent(this, CustomizeActivity::class.java)
+                    .putExtra(CustomizeActivity.EXTRA_GROUP, CustomizeActivity.GROUP_MUSIC),
+            )
+        }
     }
 
     /**
@@ -166,7 +172,11 @@ class MainActivity : AppCompatActivity() {
     // --- Settings ----------------------------------------------------------------------------
 
     private fun setUpToggles() {
-        bind(binding.switchMedia, prefs.showMedia) { prefs.showMedia = it }
+        bind(binding.switchMedia, prefs.showMedia) { checked ->
+            prefs.showMedia = checked
+            binding.mediaSettingsGroup.visibility = if (checked) View.VISIBLE else View.GONE
+        }
+        binding.mediaSettingsGroup.visibility = if (prefs.showMedia) View.VISIBLE else View.GONE
         bind(binding.switchNotifications, prefs.showNotifications) { prefs.showNotifications = it }
         bind(binding.switchOngoing, prefs.showOngoing) { prefs.showOngoing = it }
         bind(binding.switchCharging, prefs.showCharging) { prefs.showCharging = it }

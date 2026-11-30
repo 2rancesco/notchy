@@ -43,10 +43,19 @@ class CustomizeActivity : AppCompatActivity() {
     /** Where the option rows go: the rounded card of the current section. */
     private lateinit var current: LinearLayout
 
+    private val selectedGroup: String?
+        get() = intent.getStringExtra(EXTRA_GROUP)
+
+    companion object {
+        const val EXTRA_GROUP = "com.notchy.app.extra.CUSTOMIZE_GROUP"
+        const val GROUP_MUSIC = "Music player"
+        private const val GROUP_POSITION = "Position & size"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        title = "Customize"
+        title = selectedGroup ?: "Customize everything"
         val scroll = ScrollView(this)
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val pad = dp(16)
@@ -69,20 +78,33 @@ class CustomizeActivity : AppCompatActivity() {
 
     private fun build() {
         current = root
-        addText("Customize Notchy", 34f, bold = true)
-        addText(
-            "Everything starts at Notchy's original look. Changes apply live. " +
-                "Long-press an option's name to reset only that option.",
-            14f, topMargin = 4,
-        )
-        addButton("Preview a pop-up") { previewPopup() }
-        addButton("Presets…") { choosePreset() }
-        addButton("Copy my settings") { copySettings() }
-        addButton("Paste settings") { pasteSettings() }
-        addButton("Reset everything") { confirmReset() }
+        if (selectedGroup == null) {
+            addText("Customize Notchy", 34f, bold = true)
+            addText(
+                "Fine-tune the island's appearance, notifications, controls, gestures and behaviour. " +
+                    "Changes apply live. Long-press an option's name to reset just that option.",
+                14f, topMargin = 4,
+            )
+            addButton("Preview a pop-up") { previewPopup() }
+            addButton("Presets…") { choosePreset() }
+            addButton("Copy my settings") { copySettings() }
+            addButton("Paste settings") { pasteSettings() }
+            addButton("Reset everything") { confirmReset() }
+        } else {
+            addText(selectedGroup!!, 30f, bold = true)
+            addText(
+                "These options are shown here because Music & media is enabled on the home screen. " +
+                    "Changes apply to the player immediately.",
+                14f, topMargin = 4,
+            )
+        }
 
+        val visibleDefinitions = Tweaks.defs.filter { definition ->
+            definition.group != GROUP_POSITION &&
+                (if (selectedGroup == null) definition.group != GROUP_MUSIC else definition.group == selectedGroup)
+        }
         var group = ""
-        Tweaks.defs.forEach { d ->
+        visibleDefinitions.forEach { d ->
             if (d.group != group) {
                 group = d.group
                 addSection(group)

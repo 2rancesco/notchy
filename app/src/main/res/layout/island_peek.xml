@@ -23,6 +23,20 @@
             android:layout_weight="1"
             android:orientation="vertical">
 
+            <!-- This occupies the upper corner left open by the camera-clearance inset. -->
+            <TextClock
+                android:id="@+id/contextTime"
+                style="@style/IslandText.Time"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="7dp"
+                android:ellipsize="end"
+                android:format12Hour="EEE, d MMM · h:mm a"
+                android:format24Hour="EEE, d MMM · HH:mm"
+                android:gravity="end"
+                android:includeFontPadding="false"
+                android:maxLines="1" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
