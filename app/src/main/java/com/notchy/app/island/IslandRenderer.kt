@@ -39,6 +39,7 @@ import com.notchy.app.R
 import com.notchy.app.shelf.Shelf
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Creates and binds the views shown inside the island, following Apple's Live Activity
@@ -709,10 +710,10 @@ class IslandRenderer(
             // Overlay the live clock in the camera's upper-right corner. Size it to the
             // available half-width so it never crosses the camera or creates another line.
             val cameraInset = expandedTopInset(g)
-            val cornerWidth = (g.expandedWidth / 2f - g.expandedMargin - dp(4f)).toInt()
-                .coerceAtLeast(dp(72f))
-            contextTime.maxWidth = min(dp(156f), cornerWidth)
-            contextTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (cornerWidth < dp(90f)) 9f else 10f)
+            val cornerWidth = (g.expandedWidth / 2f - g.expandedMargin - dp(4)).toInt()
+                .coerceAtLeast(dp(72))
+            contextTime.maxWidth = min(dp(156), cornerWidth)
+            contextTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (cornerWidth < dp(90)) 9f else 10f)
             contextTime.visibility = if (cameraInset > 0 || clearance > 0) View.VISIBLE else View.GONE
             contextTime.translationY = -cameraInset.toFloat()
             icon.visibility = if (Tweaks.b("peek_avatar")) View.VISIBLE else View.GONE
