@@ -710,9 +710,10 @@ class IslandRenderer(
             // Overlay the live clock in the camera's upper-right corner. Size it to the
             // available half-width so it never crosses the camera or creates another line.
             val cameraInset = expandedTopInset(g)
-            val cornerWidth = (g.expandedWidth / 2f - g.expandedMargin - dp(4)).toInt()
-                .coerceAtLeast(dp(72))
-            contextTime.maxWidth = min(dp(156), cornerWidth)
+            val peekCardWidth = min(g.expandedWidth, dp(Tweaks.f("peek_width").toInt()).toFloat())
+            val cornerWidth = (peekCardWidth / 2f - g.expandedMargin - dp(4))
+                .toInt().coerceAtLeast(dp(72))
+            contextTime.maxWidth = cornerWidth
             contextTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (cornerWidth < dp(90)) 9f else 10f)
             contextTime.visibility = if (cameraInset > 0 || clearance > 0) View.VISIBLE else View.GONE
             contextTime.translationY = -cameraInset.toFloat()
