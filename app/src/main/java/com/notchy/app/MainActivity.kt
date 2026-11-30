@@ -42,6 +42,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: Prefs
+    private lateinit var homeSettingsBuilder: HomeSettingsBuilder
 
     private val bluetoothPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         prefs.showDevices = granted
@@ -71,17 +72,16 @@ class MainActivity : AppCompatActivity() {
 
         setUpPermissions()
         setUpToggles()
+        homeSettingsBuilder = HomeSettingsBuilder(
+            this,
+            binding.advancedSettingsContainer,
+            binding.musicSettingsContainer,
+        )
+        homeSettingsBuilder.render()
         setUpCalibration()
         setUpExcludedApps()
         binding.testIsland.setOnClickListener { testIsland() }
         binding.testMessage.setOnClickListener { testMessage() }
-        binding.customize.setOnClickListener { startActivity(Intent(this, CustomizeActivity::class.java)) }
-        binding.musicSettings.setOnClickListener {
-            startActivity(
-                Intent(this, CustomizeActivity::class.java)
-                    .putExtra(CustomizeActivity.EXTRA_GROUP, CustomizeActivity.GROUP_MUSIC),
-            )
-        }
     }
 
     /**
