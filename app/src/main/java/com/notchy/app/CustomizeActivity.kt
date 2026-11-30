@@ -111,9 +111,9 @@ class CustomizeActivity : AppCompatActivity() {
 
     private fun sliderRow(d: Tweaks.Def) {
         val steps = ((d.max - d.min) / d.step).roundToInt()
-        val current = Tweaks.f(d.key)
+        val valueNow = Tweaks.f(d.key)
         val title = label(d.title)
-        val value = TextView(this).apply { text = format(d, current) }
+        val value = TextView(this).apply { text = format(d, valueNow) }
         val head = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -122,7 +122,7 @@ class CustomizeActivity : AppCompatActivity() {
         title.setOnLongClickListener { resetOne(d); true }
         val bar = SeekBar(this).apply {
             max = steps
-            progress = ((current - d.min) / d.step).roundToInt().coerceIn(0, steps)
+            progress = ((valueNow - d.min) / d.step).roundToInt().coerceIn(0, steps)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                     val v = ((d.min + progress * d.step) * 1000f).roundToInt() / 1000f
