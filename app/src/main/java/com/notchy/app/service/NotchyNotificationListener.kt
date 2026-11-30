@@ -1,5 +1,6 @@
 package com.notchy.app.service
 
+import com.notchy.app.Tweaks
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
@@ -165,6 +166,12 @@ class NotchyNotificationListener : NotificationListenerService() {
         val chronometer = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
         val liveCategory = n.category in LIVE_CATEGORIES
         val criticalText = criticalTextOf(n)
+        // Downloads (progress bar, time left) are not shown on the island unless turned on in
+        // Customize. Timers, navigation, calls and Live Updates are unaffected.
+        val isDownload = (progressMax > 0 || indeterminate || n.category == Notification.CATEGORY_PROGRESS) &&
+            !chronometer && !isLiveUpdate(n) &&
+            n.category != Notification.CATEGORY_CALL && n.category != Notification.CATEGORY_NAVIGATION
+        if (isDownload && !Tweaks.b("show_downloads")) return null
         // Plain foreground-service notifications (VPNs, "running in background") don't count;
         // Android 16 Live Updates always do.
         if (progressMax <= 0 && !indeterminate && !chronometer && !liveCategory &&

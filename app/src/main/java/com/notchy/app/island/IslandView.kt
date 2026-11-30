@@ -1,5 +1,6 @@
 package com.notchy.app.island
 
+import com.notchy.app.Tweaks
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
@@ -223,13 +224,13 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
 
         // Confirmed (not just "up") so a double tap doesn't also open the app.
         override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-            onTap()
+            if (Tweaks.b("gesture_tap")) onTap() else if (primary.isTransient()) IslandStore.dismissTransient()
             return true
         }
 
         /** Double tap on the compact island: quick controls and the shelf, whatever's showing. */
         override fun onDoubleTap(e: MotionEvent): Boolean {
-            if (mode != Mode.COMPACT) return false
+            if (mode != Mode.COMPACT || !Tweaks.b("gesture_double_tap")) return false
             performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
             host.onIdleLongPress()
             return true
@@ -257,17 +258,20 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     private val idleDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
         override fun onLongPress(e: MotionEvent) {
+            if (!Tweaks.b("gesture_idle_controls")) return
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             host.onIdleLongPress()
         }
 
         override fun onDoubleTap(e: MotionEvent): Boolean {
+            if (!Tweaks.b("gesture_idle_controls")) return false
             performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
             host.onIdleLongPress()
             return true
         }
 
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+            if (!Tweaks.b("gesture_idle_shade")) return true
             if (velocityY > dp(300f) && velocityY > abs(velocityX)) host.onOpenShade()
             return true
         }
@@ -335,7 +339,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     private fun rebind() {
         val g = geometry ?: return
         val m = g.expandedMargin.toInt()
-        expandedSlot.setPadding(m, m, m, m)
+        expandedSlot.setPadding(m, m + renderer.expandedTopInset(g), m, m)
         // With nothing to show, keep the old views so they fade out with the shrinking pill.
         val p = primary ?: return
         val compact = renderer.bindCompact(p, g)
@@ -539,8 +543,8 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         // A hint of bounce when growing; none when shrinking, so the pill doesn't dip below
         // its resting size.
         springs.forEach { s ->
-            s.spring.stiffness = if (growing) 380f else 450f
-            s.spring.dampingRatio = if (growing) 0.82f else SpringForce.DAMPING_RATIO_NO_BOUNCY
+            s.spring.stiffness = (if (growing) 380f else 450f) * (Tweaks.f("anim_speed") / 100f)
+            s.spring.dampingRatio = if (growing) Tweaks.f("anim_bounce") else SpringForce.DAMPING_RATIO_NO_BOUNCY
         }
         springs[3].spring.dampingRatio = SpringForce.DAMPING_RATIO_NO_BOUNCY
         springs[6].spring.dampingRatio = SpringForce.DAMPING_RATIO_NO_BOUNCY
@@ -678,7 +682,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
 
     /** Notification pop-ups are a small pill; media, timers and controls keep the full width. */
     private fun expandedWidthOf(g: NotchGeometry): Float =
-        if (peekExpanded) min(g.expandedWidth, dp(PEEK_WIDTH_DP)) else g.expandedWidth
+        if (peekExpanded) min(g.expandedWidth, dp(Tweaks.f("peek_width"))) else g.expandedWidth
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec))
@@ -755,12 +759,24 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
 
     private fun drawShape(canvas: Canvas, path: Path, alpha: Float, content: IslandContent?) {
         if (alpha <= 0.01f) return
-        fillPaint.alpha = (alpha * 255).toInt()
+        val fill = Tweaks.i("island_color")
+        fillPaint.color = fill
+        fillPaint.alpha = (alpha * (Tweaks.f("island_opacity") / 100f) * Color.alpha(fill)).toInt().coerceIn(0, 255)
         canvas.drawPath(path, fillPaint)
         // Apple: in dark surroundings, a key line in the content's colour separates the island
-        // from what's behind it.
-        if (isNightMode() && content != null) {
-            keyLinePaint.color = ColorUtils.setAlphaComponent(renderer.accentOf(content), (alpha * 110).toInt())
+        // from what's behind it. The outline mode in Customize can force it on, off or custom.
+        val lineMode = Tweaks.i("keyline_mode")
+        val showLine = when (lineMode) {
+            1 -> content != null
+            2 -> false
+            3 -> true
+            else -> isNightMode() && content != null
+        }
+        if (showLine) {
+            keyLinePaint.strokeWidth = dp(Tweaks.f("keyline_width"))
+            val strength = (alpha * Tweaks.f("keyline_opacity")).toInt().coerceIn(0, 255)
+            val lineColor = if (lineMode == 3 || content == null) Tweaks.i("keyline_color") else renderer.accentOf(content)
+            keyLinePaint.color = ColorUtils.setAlphaComponent(lineColor, strength)
             canvas.drawPath(path, keyLinePaint)
         }
     }
@@ -827,6 +843,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
 
     /** Apple: touch and hold shows the expanded presentation. */
     private fun onLongPress() {
+        if (!Tweaks.b("gesture_long_press")) return
         val p = primary ?: return
         if (mode == Mode.COMPACT && renderer.canExpand(p)) {
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -835,6 +852,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     }
 
     private fun onSwipeDown() {
+        if (!Tweaks.b("gesture_swipe_down")) return
         val p = primary ?: return
         if (mode == Mode.COMPACT && renderer.canExpand(p)) expand(p.key)
     }
@@ -842,7 +860,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     /** On the compact music pill: swipe left for the next track, right for the previous one. */
     private fun onSwipeSideways(towardsLeft: Boolean): Boolean {
         val media = primary as? IslandContent.Media ?: return false
-        if (mode != Mode.COMPACT) return false
+        if (mode != Mode.COMPACT || !Tweaks.b("gesture_media_swipe")) return false
         val controls = media.controller.transportControls
         if (towardsLeft && media.canSkipNext) controls.skipToNext()
         else if (!towardsLeft && media.canSkipPrevious) controls.skipToPrevious()
@@ -859,6 +877,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     }
 
     private fun onSwipeUp() {
+        if (!Tweaks.b("gesture_swipe_up")) return
         val p = primary
         when {
             renderer.isComposing -> renderer.cancelCompose()
@@ -899,7 +918,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
 
     private fun scheduleAutoCollapse() {
         removeCallbacks(autoCollapse)
-        if (expandedKey != null) postDelayed(autoCollapse, AUTO_COLLAPSE_MS)
+        if (expandedKey != null) postDelayed(autoCollapse, (Tweaks.f("autocollapse_s") * 1000f).toLong())
     }
 
     private fun IslandContent?.isTransient() = this is IslandContent.Peek || this is IslandContent.Charging ||
@@ -918,6 +937,10 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     private fun exactly(size: Float) = MeasureSpec.makeMeasureSpec(size.toInt().coerceAtLeast(0), MeasureSpec.EXACTLY)
 
     private fun dp(value: Float) = value * resources.displayMetrics.density
+
+    /** The Customize screen can turn the island's vibration feedback off. */
+    override fun performHapticFeedback(feedbackConstant: Int): Boolean =
+        if (Tweaks.b("haptics")) super.performHapticFeedback(feedbackConstant) else false
 
     override fun onDetachedFromWindow() {
         springs.forEach { it.cancel() }

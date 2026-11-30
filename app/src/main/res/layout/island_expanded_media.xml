@@ -43,15 +43,15 @@
 
         <FrameLayout
             android:id="@+id/waveformSlot"
-            android:layout_width="24dp"
-            android:layout_height="20dp" />
+            android:layout_width="28dp"
+            android:layout_height="24dp" />
     </LinearLayout>
 
     <LinearLayout
         android:id="@+id/seekRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="14dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -82,30 +82,36 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="6dp"
         android:gravity="center"
         android:orientation="horizontal">
 
         <ImageButton
             android:id="@+id/previous"
             style="@style/IslandButton"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:padding="10dp"
             android:contentDescription="@string/previous"
             android:src="@drawable/ic_skip_previous" />
 
         <ImageButton
             android:id="@+id/playPause"
             style="@style/IslandButton"
-            android:layout_width="50dp"
-            android:layout_height="50dp"
-            android:layout_marginStart="32dp"
-            android:layout_marginEnd="32dp"
+            android:layout_width="60dp"
+            android:layout_height="60dp"
+            android:layout_marginStart="28dp"
+            android:layout_marginEnd="28dp"
             android:contentDescription="@string/play_pause"
-            android:padding="10dp"
+            android:padding="12dp"
             android:src="@drawable/ic_pause" />
 
         <ImageButton
             android:id="@+id/next"
             style="@style/IslandButton"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:padding="10dp"
             android:contentDescription="@string/next"
             android:src="@drawable/ic_skip_next" />
     </LinearLayout>

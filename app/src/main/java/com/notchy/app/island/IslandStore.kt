@@ -1,5 +1,6 @@
 package com.notchy.app.island
 
+import com.notchy.app.Tweaks
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -43,18 +44,18 @@ object IslandStore {
     }
 
     /** How long an alerting update keeps its activity expanded. */
-    private const val ALERT_MS = 4_000L
+    private val ALERT_MS: Long get() = Tweaks.ms("alert_s")
 
     /** Paused media stays on the island this long before it gets out of the way. */
-    private const val PAUSED_MEDIA_GRACE_MS = 2 * 60_000L
+    private val PAUSED_MEDIA_GRACE_MS: Long get() = (Tweaks.f("media_grace") * 60_000f).toLong()
 
-    private const val PEEK_MS = 4_500L
-    private const val COMPACT_PEEK_MS = 2_500L
+    private val PEEK_MS: Long get() = Tweaks.ms("peek_s")
+    private val COMPACT_PEEK_MS: Long get() = Tweaks.ms("compact_peek_s")
 
     /** With more peeks waiting, each one gets at least this long before the next. */
-    private const val QUEUED_PEEK_MS = 2_200L
-    private const val CONTROLS_MS = 6_000L
-    private const val DEVICE_MS = 3_500L
+    private val QUEUED_PEEK_MS: Long get() = Tweaks.ms("queued_peek_s")
+    private val CONTROLS_MS: Long get() = Tweaks.ms("controls_s")
+    private val DEVICE_MS: Long get() = Tweaks.ms("device_s")
 
     private val handler = Handler(Looper.getMainLooper())
     private val listeners = mutableSetOf<Listener>()
@@ -187,7 +188,7 @@ object IslandStore {
     fun showCharging(level: Int) {
         if (!enabled.charging) return
         transientQueue.removeAll { it.content is IslandContent.Charging }
-        enqueueTransient(IslandContent.Charging(level), 3_000)
+        enqueueTransient(IslandContent.Charging(level), Tweaks.ms("charging_s"))
     }
 
     fun showStatus(status: IslandContent.Status) {
@@ -298,9 +299,9 @@ object IslandStore {
     private fun IslandContent.Peek.duration() = if (compact) COMPACT_PEEK_MS else PEEK_MS
 
     private fun IslandContent.Status.duration() = when (kind) {
-        IslandContent.Status.Kind.UNLOCK -> 1_400L
-        IslandContent.Status.Kind.LOW, IslandContent.Status.Kind.CRITICAL -> 4_000L
-        else -> 2_000L
+        IslandContent.Status.Kind.UNLOCK -> Tweaks.ms("unlock_s")
+        IslandContent.Status.Kind.LOW, IslandContent.Status.Kind.CRITICAL -> Tweaks.ms("battery_alert_s")
+        else -> Tweaks.ms("status_s")
     }
 
     // --- Selection ---------------------------------------------------------------------------

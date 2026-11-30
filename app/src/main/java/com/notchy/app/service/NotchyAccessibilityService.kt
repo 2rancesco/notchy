@@ -1,5 +1,6 @@
 package com.notchy.app.service
 
+import com.notchy.app.Tweaks
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
@@ -92,6 +93,7 @@ class NotchyAccessibilityService : AccessibilityService(), IslandView.Host {
     }
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        Tweaks.reload()
         island?.showIdlePill = prefs.showIdlePill
         registerSystemReceiver() // The Bluetooth permission may just have been granted.
         updateGeometry()
@@ -395,7 +397,7 @@ class NotchyAccessibilityService : AccessibilityService(), IslandView.Host {
             return
         }
         quickShotRunning = true
-        quickShotCountdown(QUICK_SHOT_SECONDS)
+        quickShotCountdown(Tweaks.f("qs_delay").toInt())
     }
 
     private fun quickShotCountdown(left: Int) {

@@ -1,5 +1,6 @@
 package com.notchy.app.island
 
+import com.notchy.app.Tweaks
 import android.app.PendingIntent
 import android.content.Context
 import android.content.res.ColorStateList
@@ -143,7 +144,7 @@ class IslandRenderer(
      */
     fun bindCompact(content: IslandContent?, g: NotchGeometry): Compact {
         val icon = g.compactIconSize.toInt()
-        compactTextSize = g.compactHeight * 0.42f
+        compactTextSize = g.compactHeight * 0.42f * (Tweaks.f("text_scale") / 100f)
         listOf(compactText, compactChrono, statusText).forEach {
             it.setTextSize(TypedValue.COMPLEX_UNIT_PX, compactTextSize)
         }
@@ -336,7 +337,34 @@ class IslandRenderer(
     // --- Expanded ----------------------------------------------------------------------------
 
     /** Returns the expanded card for [content], or null if it has none. */
-    fun bindExpanded(content: IslandContent?, g: NotchGeometry): View? = when (content) {
+    fun bindExpanded(content: IslandContent?, g: NotchGeometry): View? =
+        bindExpandedRaw(content, g)?.also(::styleTexts)
+
+    /** Remembers whether a text is a main or secondary one, and its original size. */
+    private class TextRole(val role: Int, val baseSizePx: Float)
+
+    /** Applies the Customize text colours and size to every text in an expanded card. */
+    private fun styleTexts(v: View) {
+        if (v is TextView && v !is EditText) {
+            val role = (v.tag as? TextRole) ?: TextRole(
+                when (v.currentTextColor) {
+                    Color.WHITE -> 0
+                    0xA6FFFFFF.toInt() -> 1
+                    else -> -1
+                },
+                v.textSize,
+            ).also { v.tag = it }
+            when (role.role) {
+                0 -> v.setTextColor(Tweaks.i("text_primary"))
+                1 -> v.setTextColor(Tweaks.i("text_secondary"))
+            }
+            v.setTextSize(TypedValue.COMPLEX_UNIT_PX, role.baseSizePx * (Tweaks.f("text_scale") / 100f))
+        } else if (v is ViewGroup) {
+            for (i in 0 until v.childCount) styleTexts(v.getChildAt(i))
+        }
+    }
+
+    private fun bindExpandedRaw(content: IslandContent?, g: NotchGeometry): View? = when (content) {
         is IslandContent.Media -> media.bind(content, g)
         is IslandContent.Ongoing -> ongoing.bind(content, g)
         is IslandContent.Peek -> {
@@ -353,11 +381,18 @@ class IslandRenderer(
      * below it, while views at the sides sit beside it.
      */
     private fun cameraClearance(g: NotchGeometry) =
-        if (!g.isPortrait) 0 else (g.compactHeight - g.expandedMargin + dp(2)).toInt().coerceAtLeast(0)
+        if (iosLayout() || !g.isPortrait) 0 else (g.compactHeight - g.expandedMargin + dp(2)).toInt().coerceAtLeast(0)
+
+    /** iOS look: the whole card (art, icons and text) starts below a black area around the camera. */
+    private fun iosLayout() = Tweaks.b("style_ios")
+
+    /** Extra space above an expanded card in the iOS look; the island adds it to its top padding. */
+    fun expandedTopInset(g: NotchGeometry): Int =
+        if (iosLayout() && g.isPortrait) (g.compactHeight - g.expandedMargin + dp(2)).toInt().coerceAtLeast(0) else 0
 
     /** Top margin that vertically centres a view of [height] on the camera. */
     private fun besideCamera(g: NotchGeometry, height: Int) =
-        if (!g.isPortrait) 0 else (g.compactHeight / 2 - g.expandedMargin - height / 2f).toInt().coerceAtLeast(0)
+        if (iosLayout() || !g.isPortrait) 0 else (g.compactHeight / 2 - g.expandedMargin - height / 2f).toInt().coerceAtLeast(0)
 
     /** Radius for elements in the card's corners, concentric with the island's corners. */
     private fun concentricRadius(g: NotchGeometry) = g.expandedCornerRadius - g.expandedMargin
@@ -447,12 +482,16 @@ class IslandRenderer(
             val sameSource = previousBound?.key == m.key
             bound = m
 
-            art.outlineProvider = roundedOutline(concentricRadius(g))
-            // The island pads its content by its margin; the frame cancels that out so the cover
-            // reaches the edges, and the controls get the same padding back inside it.
+            art.outlineProvider = roundedOutline(
+                if (iosLayout()) concentricRadius(g).coerceAtMost(dp(14).toFloat()) else concentricRadius(g),
+            )
+            // The island pads its content by its margin (plus the camera space in the iOS look);
+            // the frame cancels that out so the cover reaches the edges, and the controls get
+            // the same padding back inside it.
             val pad = g.expandedMargin.toInt()
-            (frame.layoutParams as FrameLayout.LayoutParams).setMargins(-pad, -pad, -pad, -pad)
-            (root.layoutParams as FrameLayout.LayoutParams).setMargins(pad, pad, pad, pad)
+            val top = pad + expandedTopInset(g)
+            (frame.layoutParams as FrameLayout.LayoutParams).setMargins(-pad, -top, -pad, -pad)
+            (root.layoutParams as FrameLayout.LayoutParams).setMargins(pad, top, pad, pad)
             textColumn.setPadding(0, cameraClearance(g), 0, 0)
             waveformSlot.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 topMargin = besideCamera(g, dp(20))
@@ -464,7 +503,7 @@ class IslandRenderer(
                 artist.text = m.artist
                 art.setImageBitmap(m.art)
                 cover.setImageBitmap(m.art)
-                scrim.visibility = if (m.art != null) View.VISIBLE else View.GONE
+                scrim.visibility = if (m.art != null && Tweaks.b("media_cover")) View.VISIBLE else View.GONE
             }
             // Apple: animate content updates (content-replace) rather than swapping abruptly.
             if (trackChanged && root.isShown) {
@@ -492,6 +531,13 @@ class IslandRenderer(
             seek.max = (m.durationMs / 1000).toInt()
             updatePosition()
             restartTicker()
+            val coverOn = Tweaks.b("media_cover")
+            cover.visibility = if (coverOn) View.VISIBLE else View.GONE
+            scrim.visibility = if (coverOn && m.art != null) View.VISIBLE else View.GONE
+            scrim.alpha = (Tweaks.f("media_scrim") / 100f).coerceIn(0f, 1f)
+            art.visibility = if (!coverOn || Tweaks.b("media_thumb")) View.VISIBLE else View.GONE
+            if (!Tweaks.b("media_seek")) seekRow.visibility = View.GONE
+            waveformSlot.visibility = if (Tweaks.b("media_wave")) View.VISIBLE else View.GONE
             return frame
         }
 
@@ -657,6 +703,12 @@ class IslandRenderer(
                 icon.showLogo(p.logo, readableAccent(p.accentColor))
             }
             textColumn.setPadding(0, cameraClearance(g), 0, 0)
+            icon.visibility = if (Tweaks.b("peek_avatar")) View.VISIBLE else View.GONE
+            icon.updateLayoutParams<ViewGroup.LayoutParams> {
+                width = dp(Tweaks.f("peek_icon_dp").toInt())
+                height = dp(Tweaks.f("peek_icon_dp").toInt())
+            }
+            text.maxLines = Tweaks.f("peek_lines").toInt().coerceIn(1, 6)
             title.text = p.title
             text.text = p.text
             text.visibility = if (p.text.isBlank()) View.GONE else View.VISIBLE
@@ -666,10 +718,10 @@ class IslandRenderer(
                 p.count.takeIf { it > 1 }?.let { context.getString(R.string.new_count, it) },
                 queuedPeeks.takeIf { it > 0 }?.let { context.getString(R.string.more_count, it) },
             ).joinToString(" · ")
-            badge.visibility = if (badge.text.isEmpty()) View.GONE else View.VISIBLE
+            badge.visibility = if (badge.text.isEmpty() || !Tweaks.b("peek_badge")) View.GONE else View.VISIBLE
 
             input.hint = p.reply?.label ?: context.getString(R.string.reply_hint)
-            if (!SHOW_PEEK_REPLY) {
+            if (!Tweaks.b("peek_reply")) {
                 replyRow.visibility = View.GONE
                 composeRow.visibility = View.GONE
                 sent.visibility = View.GONE
@@ -678,7 +730,7 @@ class IslandRenderer(
                 composeRow.visibility = if (composing) View.VISIBLE else View.GONE
             }
             chips.removeAllViews()
-            if (SHOW_PEEK_REPLY) p.smartReplies.forEachIndexed { index, suggestion ->
+            if (Tweaks.b("peek_reply")) p.smartReplies.forEachIndexed { index, suggestion ->
                 chips.addView(
                     TextView(context).apply {
                         text = suggestion
@@ -773,7 +825,13 @@ class IslandRenderer(
             style(IslandContent.Controls.Action.SCREENSHOT, active = false, activeColor = 0)
             style(IslandContent.Controls.Action.LOCK, active = false, activeColor = 0)
             buttons.getValue(IslandContent.Controls.Action.TORCH).visibility =
-                if (c.torchAvailable) View.VISIBLE else View.GONE
+                if (c.torchAvailable && Tweaks.b("ctl_torch")) View.VISIBLE else View.GONE
+            buttons.getValue(IslandContent.Controls.Action.QUICKSHOT).visibility =
+                if (Tweaks.b("ctl_quickshot")) View.VISIBLE else View.GONE
+            buttons.getValue(IslandContent.Controls.Action.SCREENSHOT).visibility =
+                if (Tweaks.b("ctl_screenshot")) View.VISIBLE else View.GONE
+            buttons.getValue(IslandContent.Controls.Action.LOCK).visibility =
+                if (Tweaks.b("ctl_lock")) View.VISIBLE else View.GONE
             return root
         }
 

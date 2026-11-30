@@ -5,6 +5,15 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
         <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>
+        <!-- iOS palette: system blue, grouped background, grey fills. -->
+        <item name="colorPrimary">@color/ios_blue</item>
+        <item name="colorOnPrimary">@color/ios_on_blue</item>
+        <item name="colorPrimaryContainer">@color/ios_blue_container</item>
+        <item name="colorOnPrimaryContainer">@color/ios_on_blue_container</item>
+        <item name="colorSecondaryContainer">@color/ios_fill</item>
+        <item name="colorOnSecondaryContainer">@color/ios_label</item>
+        <item name="android:colorBackground">@color/ios_bg</item>
+        <item name="android:windowBackground">@color/ios_bg</item>
     </style>
 
     <!-- Launch theme: black with the fingertips icon, then the full artwork in MainActivity. -->

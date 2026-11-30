@@ -445,6 +445,13 @@
         </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/customize"
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:layout_marginTop="24dp"
+            android:text="@string/customize" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/testIsland"
             android:layout_width="match_parent"
             android:layout_height="60dp"

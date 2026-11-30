@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- iOS palette (dark). -->
+    <color name="ios_blue">#FF0A84FF</color>
+    <color name="ios_on_blue">#FFFFFFFF</color>
+    <color name="ios_blue_container">#FF0A3A6B</color>
+    <color name="ios_on_blue_container">#FFD6E8FF</color>
+    <color name="ios_bg">#FF000000</color>
+    <color name="ios_card">#FF1C1C1E</color>
+    <color name="ios_fill">#FF2C2C2E</color>
+    <color name="ios_label">#FFFFFFFF</color>
+    <color name="ios_secondary_label">#FF98989D</color>
+</resources>

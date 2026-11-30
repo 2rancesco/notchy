@@ -93,7 +93,8 @@ class QuickShotActivity : Activity() {
         }
         // Largest JPEG up to about 16 MP: sharp, but quick to save.
         val jpegSizes = map.getOutputSizes(ImageFormat.JPEG).orEmpty()
-        val jpegSize = jpegSizes.filter { it.area() <= MAX_PIXELS }.maxByOrNull { it.area() }
+        val maxPixels = Tweaks.f("qs_max_mp").toLong() * 1_000_000L
+        val jpegSize = jpegSizes.filter { it.area() <= maxPixels }.maxByOrNull { it.area() }
             ?: jpegSizes.minByOrNull { it.area() }
         // A small, always-supported preview size (never shown): only there to let the camera settle.
         val previewSize = map.getOutputSizes(SurfaceTexture::class.java).orEmpty()
@@ -114,7 +115,7 @@ class QuickShotActivity : Activity() {
                 image.close()
             }
             if (save(bytes)) {
-                MediaActionSound().play(MediaActionSound.SHUTTER_CLICK)
+                if (Tweaks.b("qs_sound")) MediaActionSound().play(MediaActionSound.SHUTTER_CLICK)
                 report(R.string.quickshot_saved)
                 finishAndRelease()
             } else {
@@ -152,12 +153,15 @@ class QuickShotActivity : Activity() {
     /** The rear camera with the biggest sensor output: on phones with several, that is the main one. */
     private fun mainCameraId(manager: CameraManager): String? =
         manager.cameraIdList
-            .filter { manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK }
+            .filter { manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == wantedFacing() }
             .maxByOrNull { id ->
                 manager.getCameraCharacteristics(id)
                     .get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
                     ?.getOutputSizes(ImageFormat.JPEG)?.maxOfOrNull { it.area() } ?: 0L
             }
+
+    private fun wantedFacing() =
+        if (Tweaks.b("qs_front")) CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK
 
     @Suppress("DEPRECATION")
     private fun startSession(device: CameraDevice, characteristics: CameraCharacteristics, preview: Surface, jpeg: ImageReader) {
@@ -172,7 +176,7 @@ class QuickShotActivity : Activity() {
                             set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
                         }.build()
                         configured.setRepeatingRequest(previewRequest, null, handler)
-                        handler.postDelayed({ shoot(device, configured, characteristics, jpeg) }, WARM_UP_MS)
+                        handler.postDelayed({ shoot(device, configured, characteristics, jpeg) }, Tweaks.f("qs_warmup").toLong())
                     } catch (_: Exception) {
                         fail()
                     }
@@ -192,7 +196,7 @@ class QuickShotActivity : Activity() {
                 addTarget(jpeg.surface)
                 set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
                 set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
-                set(CaptureRequest.JPEG_QUALITY, 95.toByte())
+                set(CaptureRequest.JPEG_QUALITY, Tweaks.f("qs_quality").toInt().coerceIn(1, 100).toByte())
                 set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation(characteristics))
             }.build()
             configured.capture(request, object : CameraCaptureSession.CaptureCallback() {
@@ -213,7 +217,8 @@ class QuickShotActivity : Activity() {
             Surface.ROTATION_270 -> 270
             else -> 0
         }
-        return (sensor - device + 360) % 360
+        val front = characteristics.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
+        return if (front) (sensor + device) % 360 else (sensor - device + 360) % 360
     }
 
     // --- Saving ------------------------------------------------------------------------------
@@ -224,7 +229,7 @@ class QuickShotActivity : Activity() {
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, name)
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Notchy")
+            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + folderName())
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
         val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)!!
@@ -233,6 +238,10 @@ class QuickShotActivity : Activity() {
         values.put(MediaStore.Images.Media.IS_PENDING, 0)
         contentResolver.update(uri, values, null, null)
     }.isSuccess
+
+    /** The Pictures sub-folder from Customize; only letters, digits, spaces, _ and -. */
+    private fun folderName(): String =
+        Tweaks.s("qs_folder").replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifEmpty { "Notchy" }
 
     // --- Wrap-up -----------------------------------------------------------------------------
 

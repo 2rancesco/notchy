@@ -75,6 +75,7 @@ class MainActivity : AppCompatActivity() {
         setUpExcludedApps()
         binding.testIsland.setOnClickListener { testIsland() }
         binding.testMessage.setOnClickListener { testMessage() }
+        binding.customize.setOnClickListener { startActivity(Intent(this, CustomizeActivity::class.java)) }
     }
 
     /**

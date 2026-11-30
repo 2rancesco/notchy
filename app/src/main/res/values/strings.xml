@@ -10,7 +10,7 @@
     <string name="perm_accessibility">Island overlay</string>
     <string name="perm_accessibility_desc">Accessibility permission, used only to draw above the status bar and to hide in fullscreen and excluded apps. Notchy never reads what\'s inside other apps.</string>
     <string name="perm_notifications">Notification access</string>
-    <string name="perm_notifications_desc">Needed for music controls, notification peeks and live activities like timers and downloads. Nothing leaves your phone.</string>
+    <string name="perm_notifications_desc">Needed for music controls, notification peeks and live activities like timers and navigation. Nothing leaves your phone.</string>
     <string name="enable">Enable</string>
     <string name="enabled">Enabled</string>
     <string name="restricted_hint">Toggle greyed out? Android blocks this for apps installed outside the Play Store. Open App info, tap ⋮ then \"Allow restricted settings\", and try again.</string>
@@ -25,7 +25,7 @@
     <string name="show_notifications">Notification peeks</string>
     <string name="show_charging">Charging</string>
     <string name="show_ongoing">Live activities</string>
-    <string name="show_ongoing_desc">Timers, downloads, navigation, calls</string>
+    <string name="show_ongoing_desc">Timers, navigation, calls</string>
     <string name="show_ringer">Ringer mode changes</string>
     <string name="show_unlock">Unlock animation</string>
     <string name="show_battery_alerts">Battery full &amp; low alerts</string>
@@ -70,6 +70,7 @@
     <string name="test_title">Hello from Notchy</string>
     <string name="test_text">Your island is working. Tap me or swipe up.</string>
     <string name="test_message">Test message</string>
+    <string name="customize">Customize everything</string>
     <string name="test_message_title">Marco</string>
     <string name="test_message_text">Hey! Are we still on for tonight? 🍕</string>
     <string name="quickshot_saved">Saved</string>

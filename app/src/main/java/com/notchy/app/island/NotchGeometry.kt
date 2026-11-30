@@ -1,5 +1,6 @@
 package com.notchy.app.island
 
+import com.notchy.app.Tweaks
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Point
@@ -57,14 +58,14 @@ data class NotchGeometry(
 
     val idleWidth get() = cameraGap + compactHeight * 0.9f
 
-    val expandedWidth get() = if (isPortrait) min(screenWidth - dp(16f), dp(420f)) else min(screenWidth * 0.5f, dp(420f))
+    val expandedWidth get() = if (isPortrait) min(screenWidth - dp(16f), dp(Tweaks.f("expanded_width"))) else min(screenWidth * 0.5f, dp(Tweaks.f("expanded_width")))
 
     /** Top of the expanded island: around the camera in portrait, a banner in landscape. */
     val expandedTop get() = if (isPortrait) top else dp(8f)
-    val expandedCornerRadius get() = dp(34f)
+    val expandedCornerRadius get() = dp(Tweaks.f("corner_radius"))
 
     /** Margin inside the expanded island; inner corners use radius − margin to stay concentric. */
-    val expandedMargin get() = dp(14f)
+    val expandedMargin get() = dp(Tweaks.f("expanded_margin"))
 
     /** Keeps an island of [width] centred on the camera but inside the screen. */
     fun clampCenter(width: Float): Float {
@@ -121,7 +122,7 @@ data class NotchGeometry(
         private fun landscape(prefs: Prefs, display: Display, size: Point, density: Float, statusBarHeight: Int): NotchGeometry {
             val bounds = display.cutout?.let(::anyCutoutBounds)
             val diameter = (bounds?.let { min(it.width(), it.height()) } ?: (22 * density)).coerceIn(14 * density, 40 * density)
-            val scale = prefs.sizeScale.coerceIn(0.7f, 1.5f)
+            val scale = prefs.sizeScale.coerceIn(0.4f, 2.5f)
             val thickness = (diameter + 10 * density) * scale
             val cameraY = bounds?.centerY() ?: (size.y / 2f)
             return NotchGeometry(
@@ -185,7 +186,7 @@ data class NotchGeometry(
             cameraDiameter = cameraDiameter.coerceIn(14 * density, max(14 * density, statusBarHeight * 0.85f))
             cameraCenterY = cameraCenterY.coerceAtMost(statusBarHeight.toFloat())
 
-            val scale = prefs.sizeScale.coerceIn(0.7f, 1.5f)
+            val scale = prefs.sizeScale.coerceIn(0.4f, 2.5f)
             var compactHeight = (cameraDiameter + 10 * density) * scale
             // Cameras close to the top edge: shrink the pill so it stays centred on the lens
             // instead of being pushed down.

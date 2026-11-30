@@ -3,4 +3,14 @@
     <!-- The artwork's background is pure black, so icon and splash blend into it. -->
     <color name="ic_launcher_background">#FF000000</color>
     <color name="splash_background">#FF000000</color>
+    <!-- iOS palette (light). -->
+    <color name="ios_blue">#FF007AFF</color>
+    <color name="ios_on_blue">#FFFFFFFF</color>
+    <color name="ios_blue_container">#FFD6E8FF</color>
+    <color name="ios_on_blue_container">#FF003A75</color>
+    <color name="ios_bg">#FFF2F2F7</color>
+    <color name="ios_card">#FFFFFFFF</color>
+    <color name="ios_fill">#FFE5E5EA</color>
+    <color name="ios_label">#FF000000</color>
+    <color name="ios_secondary_label">#FF8E8E93</color>
 </resources>
