@@ -9,10 +9,19 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.LinearGradient
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.media.MediaMetadata
+import android.media.session.MediaSession
+import android.media.session.MediaController
+import android.media.session.PlaybackState
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.View
@@ -44,6 +53,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: Prefs
     private lateinit var homeSettingsBuilder: HomeSettingsBuilder
+    private lateinit var homeTestingBuilder: HomeTestingBuilder
+
+    private val testHandler = Handler(Looper.getMainLooper())
+    private var testMediaSession: MediaSession? = null
+    private var testMediaExpiry: Runnable? = null
+    private var demoScenarios: List<TestScenario> = emptyList()
+    private var demoIndex = 0
+    private var demoStep: Runnable? = null
 
     private val bluetoothPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         prefs.showDevices = granted
@@ -93,10 +110,16 @@ class MainActivity : AppCompatActivity() {
             onImportSettings = { importSettingsFile.launch(arrayOf("application/json", "text/plain")) },
         )
         homeSettingsBuilder.render()
+        homeTestingBuilder = HomeTestingBuilder(
+            this,
+            binding.testingContainer,
+            onRunScenario = { runTestScenario(it) },
+            onRunAll = { runAllTests() },
+            onStop = { stopTestSequence() },
+        )
+        homeTestingBuilder.render()
         setUpCalibration()
         setUpExcludedApps()
-        binding.testIsland.setOnClickListener { testIsland() }
-        binding.testMessage.setOnClickListener { testMessage() }
     }
 
     /**
@@ -122,6 +145,12 @@ class MainActivity : AppCompatActivity() {
                 .withEndAction { decor.removeView(art) }
                 .start()
         }.start()
+    }
+
+    override fun onDestroy() {
+        stopTestSequence()
+        clearTestMedia()
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -349,46 +378,266 @@ class MainActivity : AppCompatActivity() {
         const val ART_FADE_MS = 380L
         const val WHATSAPP_PACKAGE = "com.whatsapp"
         const val WHATSAPP_GREEN = 0xFF25D366.toInt()
+        const val TEST_ITEM_MS = 12_000L
+        const val DEMO_ITEM_MS = 3_800L
+        const val DEMO_STEP_MS = 4_100L
     }
 
-    private fun testIsland() {
+    private fun runTestScenario(scenario: TestScenario, fromDemo: Boolean = false) {
+        if (!fromDemo) stopTestSequence()
+        if (!NotchyAccessibilityService.isRunning) {
+            Toast.makeText(this, R.string.test_needs_overlay, Toast.LENGTH_SHORT).show()
+            if (fromDemo) stopTestSequence()
+            return
+        }
+
+        IslandStore.clearTestPreviews()
+        clearTestMedia()
+        val duration = if (fromDemo) DEMO_ITEM_MS else TEST_ITEM_MS
+        fun show(content: IslandContent, expanded: Boolean = false) {
+            IslandStore.showTestContent(content, duration, expanded)
+        }
+        val suffix = SystemClock.uptimeMillis()
+
+        when (scenario) {
+            TestScenario.MEDIA -> showTestMedia(duration)
+            TestScenario.NOTIFICATION -> show(
+                IslandContent.Peek(
+                    notificationKey = "notchy-test-notification-$suffix",
+                    packageName = packageName,
+                    icon = applicationInfo.loadIcon(packageManager),
+                    title = getString(R.string.test_notification_title),
+                    text = getString(R.string.test_notification_text),
+                    contentIntent = null,
+                ),
+            )
+            TestScenario.MESSAGE -> {
+                val title = getString(R.string.test_message_title)
+                show(
+                    IslandContent.Peek(
+                        notificationKey = "notchy-test-message-$suffix",
+                        packageName = WHATSAPP_PACKAGE,
+                        icon = fakeAvatar(title.first().uppercase()),
+                        title = title,
+                        text = getString(R.string.test_message_text),
+                        contentIntent = null,
+                        accentColor = WHATSAPP_GREEN,
+                    ),
+                )
+            }
+            TestScenario.CHARGING -> show(IslandContent.Charging(87))
+            TestScenario.LIVE_ACTIVITY -> show(
+                IslandContent.Ongoing(
+                    notificationKey = "notchy-test-live-$suffix",
+                    packageName = packageName,
+                    logo = applicationInfo.loadIcon(packageManager),
+                    title = getString(R.string.test_live_title),
+                    text = getString(R.string.test_live_text),
+                    progress = 67,
+                    progressMax = 100,
+                    indeterminate = false,
+                    chronometerBase = null,
+                    countDown = false,
+                    accentColor = 0xFF0A84FF.toInt(),
+                    contentIntent = null,
+                    criticalText = "67%",
+                ),
+                expanded = true,
+            )
+            TestScenario.RING -> show(IslandContent.Status(IslandContent.Status.Kind.RING))
+            TestScenario.VIBRATE -> show(IslandContent.Status(IslandContent.Status.Kind.VIBRATE))
+            TestScenario.SILENT -> show(IslandContent.Status(IslandContent.Status.Kind.SILENT))
+            TestScenario.UNLOCK -> show(IslandContent.Status(IslandContent.Status.Kind.UNLOCK))
+            TestScenario.BATTERY_FULL -> show(IslandContent.Status(IslandContent.Status.Kind.FULL))
+            TestScenario.BATTERY_LOW -> show(IslandContent.Status(IslandContent.Status.Kind.LOW))
+            TestScenario.BATTERY_CRITICAL -> show(IslandContent.Status(IslandContent.Status.Kind.CRITICAL))
+            TestScenario.HEADPHONES -> show(
+                IslandContent.Device(
+                    address = "NOTCHY-TEST-AUDIO",
+                    name = getString(R.string.test_device_name),
+                    battery = 82,
+                ),
+            )
+            TestScenario.IDLE_PILL -> show(IslandContent.Preview)
+        }
+    }
+
+    private fun runAllTests() {
         if (!NotchyAccessibilityService.isRunning) {
             Toast.makeText(this, R.string.test_needs_overlay, Toast.LENGTH_SHORT).show()
             return
         }
-        IslandStore.showPeek(
-            IslandContent.Peek(
-                notificationKey = "notchy-test-${SystemClock.uptimeMillis()}",
+        stopTestSequence()
+        demoScenarios = TestScenario.values().toList()
+        demoIndex = 0
+        homeTestingBuilder.setDemoRunning(true)
+        Toast.makeText(this, R.string.testing_demo_started, Toast.LENGTH_SHORT).show()
+        runNextDemoStep()
+    }
+
+    private fun runNextDemoStep() {
+        if (demoIndex >= demoScenarios.size) {
+            stopTestSequence()
+            Toast.makeText(this, R.string.testing_demo_finished, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val scenario = demoScenarios[demoIndex++]
+        runTestScenario(scenario, fromDemo = true)
+        demoStep = Runnable { runNextDemoStep() }
+        testHandler.postDelayed(demoStep!!, DEMO_STEP_MS)
+    }
+
+    private fun stopTestSequence() {
+        demoStep?.let(testHandler::removeCallbacks)
+        demoStep = null
+        demoScenarios = emptyList()
+        demoIndex = 0
+        if (::homeTestingBuilder.isInitialized) homeTestingBuilder.setDemoRunning(false)
+        IslandStore.clearTestPreviews()
+        clearTestMedia()
+    }
+
+    private fun clearTestMedia() {
+        testMediaExpiry?.let(testHandler::removeCallbacks)
+        testMediaExpiry = null
+        IslandStore.clearTestMedia()
+        testMediaSession?.let { session ->
+            runCatching {
+                session.isActive = false
+                session.release()
+            }
+        }
+        testMediaSession = null
+    }
+
+    /** A local MediaSession makes the preview use the same path as real music playback. */
+    private fun showTestMedia(durationMs: Long) {
+        val session = MediaSession(this, "Notchy test preview")
+        testMediaSession = session
+        val artwork = createTestArtwork()
+        val duration = 218_000L
+        var position = 74_000L
+        var playing = true
+
+        session.setFlags(
+            MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS,
+        )
+        session.setMetadata(
+            MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, getString(R.string.test_media_title))
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, getString(R.string.test_media_artist))
+                .putString(MediaMetadata.METADATA_KEY_ALBUM, getString(R.string.test_media_album))
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, duration)
+                .putBitmap(MediaMetadata.METADATA_KEY_ART, artwork)
+                .build(),
+        )
+
+        fun updatePlayback() {
+            session.setPlaybackState(
+                PlaybackState.Builder()
+                    .setActions(
+                        PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
+                            PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or
+                            PlaybackState.ACTION_SEEK_TO,
+                    )
+                    .setState(
+                        if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
+                        position,
+                        if (playing) 1f else 0f,
+                    )
+                    .build(),
+            )
+        }
+
+        session.setCallback(object : MediaSession.Callback() {
+            override fun onPlay() {
+                playing = true
+                updatePlayback()
+            }
+
+            override fun onPause() {
+                playing = false
+                updatePlayback()
+            }
+
+            override fun onSeekTo(pos: Long) {
+                position = pos.coerceIn(0L, duration)
+                updatePlayback()
+            }
+
+            override fun onSkipToNext() {
+                position = 0L
+                updatePlayback()
+            }
+
+            override fun onSkipToPrevious() {
+                position = 0L
+                updatePlayback()
+            }
+        })
+        updatePlayback()
+        session.isActive = true
+
+        IslandStore.showTestMedia(
+            IslandContent.Media(
                 packageName = packageName,
-                icon = applicationInfo.loadIcon(packageManager),
-                title = getString(R.string.test_title),
-                text = getString(R.string.test_text),
-                contentIntent = null,
+                title = getString(R.string.test_media_title),
+                artist = getString(R.string.test_media_artist),
+                art = artwork,
+                isPlaying = true,
+                durationMs = duration,
+                positionMs = position,
+                positionUpdatedAt = SystemClock.elapsedRealtime(),
+                speed = 1f,
+                canSkipNext = true,
+                canSkipPrevious = true,
+                canSeek = true,
+                controller = MediaController(this, session.sessionToken),
             ),
-            force = true,
+            durationMs,
         )
+
+        val cleanup = Runnable {
+            if (testMediaSession === session) {
+                IslandStore.clearTestMedia()
+                runCatching {
+                    session.isActive = false
+                    session.release()
+                }
+                testMediaSession = null
+                testMediaExpiry = null
+            }
+        }
+        testMediaExpiry = cleanup
+        testHandler.postDelayed(cleanup, durationMs + 250L)
     }
 
-    /** A made-up WhatsApp message, to see how a chat notification looks on the island. */
-    private fun testMessage() {
-        if (!NotchyAccessibilityService.isRunning) {
-            Toast.makeText(this, R.string.test_needs_overlay, Toast.LENGTH_SHORT).show()
-            return
+    private fun createTestArtwork(): Bitmap {
+        val size = 360
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val background = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, size.toFloat(), size.toFloat(),
+                intArrayOf(0xFF291B55.toInt(), 0xFFB63F83.toInt(), 0xFFF29B63.toInt()),
+                null,
+                Shader.TileMode.CLAMP,
+            )
         }
-        val title = getString(R.string.test_message_title)
-        IslandStore.showPeek(
-            IslandContent.Peek(
-                notificationKey = "notchy-test-message-${SystemClock.uptimeMillis()}",
-                packageName = WHATSAPP_PACKAGE,
-                icon = fakeAvatar(title.first().uppercase()),
-                title = title,
-                text = getString(R.string.test_message_text),
-                contentIntent = null,
-                accentColor = WHATSAPP_GREEN,
-            ),
-            force = true,
-        )
+        canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), background)
+        val circle = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF }
+        canvas.drawCircle(size * 0.72f, size * 0.28f, size * 0.22f, circle)
+        val letter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 190f
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+        }
+        canvas.drawText("N", size / 2f, size * 0.69f, letter)
+        return bitmap
     }
+
+    /** A round green contact "photo" with the sender's initial. */
 
     /** A round green contact "photo" with the sender's initial. */
     private fun fakeAvatar(initial: String): Drawable {

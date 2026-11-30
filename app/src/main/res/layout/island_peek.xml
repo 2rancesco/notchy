@@ -137,7 +137,22 @@
         android:visibility="gone" />
     </LinearLayout>
 
-    <!-- Floating time label in the camera-side corner; it does not add a message line. -->
+    <!-- Context label fills the top-left space beside the camera without adding a message line. -->
+    <TextView
+        android:id="@+id/contextSource"
+        style="@style/IslandText.Time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:ellipsize="end"
+        android:gravity="start"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:maxWidth="156dp"
+        android:singleLine="true"
+        android:textSize="10sp" />
+
+    <!-- Floating time label fills the matching top-right camera-side corner. -->
     <TextClock
         android:id="@+id/contextTime"
         style="@style/IslandText.Time"

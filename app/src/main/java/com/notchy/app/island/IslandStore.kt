@@ -61,6 +61,9 @@ object IslandStore {
     private val listeners = mutableSetOf<Listener>()
 
     private var media: IslandContent.Media? = null
+    private var testMedia: IslandContent.Media? = null
+    private var testTransient: IslandContent? = null
+    private var testExpandedKey: String? = null
     private var mediaPausedAt = 0L
     private val ongoing = LinkedHashMap<String, IslandContent.Ongoing>()
 
@@ -71,6 +74,15 @@ object IslandStore {
     private var transientShownAt = 0L
     private var pinned = false
     private val endTransient = Runnable { advanceTransient() }
+    private val endTestTransient = Runnable {
+        testTransient = null
+        testExpandedKey = null
+        publish()
+    }
+    private val endTestMedia = Runnable {
+        testMedia = null
+        publish()
+    }
     private val reevaluate = Runnable { publish() }
 
     private var alertKey: String? = null
@@ -208,6 +220,41 @@ object IslandStore {
         enqueueTransient(status, status.duration())
     }
 
+    /**
+     * Test previews sit above the real event queue without deleting or replacing real content.
+     * This makes it safe to test a scenario while music or notifications are active.
+     */
+    fun showTestContent(content: IslandContent, durationMs: Long, expand: Boolean = false) {
+        testTransient = content
+        testExpandedKey = content.key.takeIf { expand }
+        handler.removeCallbacks(endTestTransient)
+        handler.postDelayed(endTestTransient, durationMs)
+        publish()
+    }
+
+    fun clearTestPreviews() {
+        handler.removeCallbacks(endTestTransient)
+        val changed = testTransient != null || testExpandedKey != null
+        testTransient = null
+        testExpandedKey = null
+        if (changed) publish()
+    }
+
+    /** Temporarily puts a synthetic media session in front of real playback. */
+    fun showTestMedia(content: IslandContent.Media, durationMs: Long) {
+        testMedia = content
+        handler.removeCallbacks(endTestMedia)
+        handler.postDelayed(endTestMedia, durationMs)
+        publish()
+    }
+
+    fun clearTestMedia() {
+        handler.removeCallbacks(endTestMedia)
+        if (testMedia == null) return
+        testMedia = null
+        publish()
+    }
+
     /** Headphones connected, or their battery level arrived a moment later. */
     fun showDevice(device: IslandContent.Device) {
         if (!enabled.devices) return
@@ -308,27 +355,41 @@ object IslandStore {
 
     private fun select(): Snapshot {
         val blocked = enabled.blocked
-        val media = media?.takeIf { enabled.media && it.packageName !in blocked }
-        val activities = buildList {
-            if (media?.isPlaying == true) add(media)
-            if (enabled.ongoing) addAll(ongoing.values.reversed().filter { it.packageName !in blocked })
-            if (media != null && !media.isPlaying) {
-                val left = mediaPausedAt + PAUSED_MEDIA_GRACE_MS - SystemClock.elapsedRealtime()
-                if (left > 0) {
-                    handler.removeCallbacks(reevaluate)
-                    handler.postDelayed(reevaluate, left)
-                    add(media)
+        val realMedia = media?.takeIf { enabled.media && it.packageName !in blocked }
+        // A test player takes precedence for its short preview without modifying real playback.
+        val activities = if (testMedia != null) {
+            listOf(testMedia!!)
+        } else {
+            buildList {
+                if (realMedia?.isPlaying == true) add(realMedia)
+                if (enabled.ongoing) addAll(ongoing.values.reversed().filter { it.packageName !in blocked })
+                if (realMedia != null && !realMedia.isPlaying) {
+                    val left = mediaPausedAt + PAUSED_MEDIA_GRACE_MS - SystemClock.elapsedRealtime()
+                    if (left > 0) {
+                        handler.removeCallbacks(reevaluate)
+                        handler.postDelayed(reevaluate, left)
+                        add(realMedia)
+                    }
                 }
-            }
-        }.sortedBy { if (it.packageName in enabled.priority) 0 else 1 } // Stable: keeps order otherwise.
+            }.sortedBy { if (it.packageName in enabled.priority) 0 else 1 } // Stable: keeps order otherwise.
+        }
 
-        val transient = currentTransient
         val queuedPeeks = transientQueue.count { it.content is IslandContent.Peek }
+        testTransient?.let { test ->
+            return Snapshot(
+                primary = test,
+                alertKey = testExpandedKey?.takeIf { it == test.key },
+                queuedPeeks = queuedPeeks,
+            )
+        }
+        val transient = currentTransient
         if (transient != null) return Snapshot(primary = transient, queuedPeeks = queuedPeeks)
         val primary = activities.getOrNull(0)
         val secondary = activities.getOrNull(1)
         val alert = alertKey?.takeIf { it == primary?.key || it == secondary?.key }
-        return Snapshot(primary, secondary, alert)
+        val effectiveAlert = testMedia?.key?.takeIf { it == primary?.key }
+            ?: alert
+        return Snapshot(primary, secondary, effectiveAlert)
     }
 
     private fun publish() {

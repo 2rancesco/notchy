@@ -659,6 +659,7 @@ class IslandRenderer(
     private inner class PeekCard(val root: View) {
         private val icon: ImageView = root.findViewById(R.id.icon)
         private val textColumn: View = root.findViewById(R.id.textColumn)
+        private val contextSource: TextView = root.findViewById(R.id.contextSource)
         private val contextTime: TextClock = root.findViewById(R.id.contextTime)
         private val title: TextView = root.findViewById(R.id.title)
         private val badge: TextView = root.findViewById(R.id.badge)
@@ -694,6 +695,29 @@ class IslandRenderer(
             }
         }
 
+        private fun cornerSourceLabel(p: IslandContent.Peek): String {
+            val appName = when (p.packageName) {
+                WHATSAPP_PACKAGE -> "WhatsApp"
+                null -> context.getString(R.string.peek_context_unknown)
+                else -> runCatching {
+                    val info = context.packageManager.getApplicationInfo(p.packageName, 0)
+                    context.packageManager.getApplicationLabel(info).toString()
+                }.getOrElse {
+                    p.packageName.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+                }
+            }
+            val kind = if (p.reply != null || p.packageName == WHATSAPP_PACKAGE) {
+                context.getString(R.string.peek_context_message)
+            } else {
+                context.getString(R.string.peek_context_alert)
+            }
+            return when (Tweaks.i("peek_corner_style")) {
+                0 -> appName
+                2 -> kind
+                else -> "$appName · $kind"
+            }.uppercase()
+        }
+
         fun bind(p: IslandContent.Peek, g: NotchGeometry): View {
             // A different notification, or new text in the same one, starts fresh, unless the
             // user is mid-reply (a follow-up message shouldn't wipe what they're typing).
@@ -713,9 +737,16 @@ class IslandRenderer(
             val peekCardWidth = min(g.expandedWidth, dp(Tweaks.f("peek_width").toInt()).toFloat())
             val cornerWidth = (peekCardWidth / 2f - g.expandedMargin - dp(4))
                 .toInt().coerceAtLeast(dp(72))
+            val hasCameraCorners = cameraInset > 0 || clearance > 0
+            contextSource.text = cornerSourceLabel(p)
+            contextSource.maxWidth = cornerWidth
+            contextSource.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tweaks.f("peek_corner_text_size"))
+            contextSource.visibility = if (hasCameraCorners && Tweaks.b("peek_context_source")) View.VISIBLE else View.GONE
+            contextSource.translationY = -cameraInset.toFloat()
+
             contextTime.maxWidth = cornerWidth
-            contextTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (cornerWidth < dp(90)) 9f else 10f)
-            contextTime.visibility = if (cameraInset > 0 || clearance > 0) View.VISIBLE else View.GONE
+            contextTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tweaks.f("peek_corner_text_size"))
+            contextTime.visibility = if (hasCameraCorners && Tweaks.b("peek_context_time")) View.VISIBLE else View.GONE
             contextTime.translationY = -cameraInset.toFloat()
             icon.visibility = if (Tweaks.b("peek_avatar")) View.VISIBLE else View.GONE
             icon.updateLayoutParams<ViewGroup.LayoutParams> {
@@ -1057,6 +1088,7 @@ class IslandRenderer(
 
         /** Notification pop-up: avatar size, and whether the reply row / quick replies show. */
         private const val PEEK_ICON_DP = 34
+        private const val WHATSAPP_PACKAGE = "com.whatsapp"
         private const val SHOW_PEEK_REPLY = false
         private const val LEADING = Gravity.END
         private const val TRAILING = Gravity.START
