@@ -129,7 +129,7 @@ class HomeSettingsBuilder(
             valueFrom = def.min
             valueTo = def.max
             stepSize = def.step
-            value = initial
+            this.value = initial
             addOnChangeListener { _, next, fromUser ->
                 value.text = format(def, next)
                 if (fromUser) Tweaks.put(def.key, next)
