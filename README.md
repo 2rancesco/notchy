@@ -27,11 +27,11 @@ On Android 13 and later, a sideloaded app may need **App info → ⋮ → Allow 
 The home screen is organised around the settings that are used most often:
 
 - **Show in the island:** enable or disable music and media, notification previews, ongoing activities, charging and system moments.
-- **Music player:** when **Music & media** is enabled, its **Appearance & controls** subsection opens the player-specific options. Album art, scrim strength, thumbnail, seek bar, waveform and paused-player timeout are kept with the player toggle.
+- **Music player:** when **Music & media** is enabled, its player-specific controls appear directly underneath that switch. Album art, scrim strength, thumbnail, seek bar, waveform and paused-player timeout stay beside the option that enables them.
 - **Position:** calibrate horizontal and vertical offsets and island size. These controls are the single source of truth for positioning; they are not duplicated in the advanced customisation screen.
 - **Island apps:** choose allowed and priority apps.
 - **Excluded apps:** hide the island while selected apps are in the foreground.
-- **General settings → Customize everything:** adjust appearance, notification pop-ups, live activities, quick controls, Quick Shot, animation, timing and gestures. Changes apply live. Long-press an option's label to reset that option. Presets and settings backup/restore are also available here.
+- **Appearance & behaviour:** every advanced control is displayed directly on the home screen in the same Material cards as Setup, Show and Position. Appearance, notification pop-ups, live activities, Quick Shot, quick controls, animation, timing and gestures all have their own inline sections. Long-press an option's label to reset it. Presets and settings backup/restore are also on the home screen.
 
 Quick Shot's camera and countdown preferences are in **Customize everything → Quick shot**. The camera permission is requested the first time the feature is used. Photos are saved in `Pictures/Notchy` by default; the folder name can be changed.
 
