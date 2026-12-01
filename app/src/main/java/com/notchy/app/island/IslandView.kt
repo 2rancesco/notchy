@@ -339,7 +339,8 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     private fun rebind() {
         val g = geometry ?: return
         val m = g.expandedMargin.toInt()
-        expandedSlot.setPadding(m, m + renderer.expandedTopInset(g), m, m)
+        val peekGutters = primary is IslandContent.Peek && !(primary as IslandContent.Peek).compact
+        expandedSlot.setPadding(m, m + if (peekGutters) 0 else renderer.expandedTopInset(g), m, m)
         // With nothing to show, keep the old views so they fade out with the shrinking pill.
         val p = primary ?: return
         val compact = renderer.bindCompact(p, g)
