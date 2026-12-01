@@ -572,13 +572,13 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         springs[3].animateToFinalPosition(t[3])
         springs[7].animateToFinalPosition(t[4])
 
-        // Keep the activity underneath a full notification peek as a small, animated bubble.
+        // Keep the activity underneath any expanded card as a small, animated bubble.
+        // This prevents a second activity from vanishing and then unexpectedly popping back
+        // into the main pill when the covering card closes.
         val a = arrangement!!
         val wasShowingBubble = showingBubble
-        val expandedPeek = mode == Mode.EXPANDED &&
-            (primary as? IslandContent.Peek)?.compact == false
         showingBubble = g.isPortrait && secondary != null && bubbleSlot.childCount > 0 &&
-            (mode == Mode.COMPACT || expandedPeek)
+            (mode == Mode.COMPACT || mode == Mode.EXPANDED)
         val pillLeft = t[0] - t[1] / 2
         val pillRight = t[0] + t[1] / 2
         val tucked = if (a.bubbleLeft >= pillRight) pillRight - a.bubbleWidth else pillLeft
