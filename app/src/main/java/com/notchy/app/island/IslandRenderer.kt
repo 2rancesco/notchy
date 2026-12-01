@@ -417,6 +417,7 @@ class IslandRenderer(
             )
         }
         private val art: ImageView = root.findViewById(R.id.art)
+        private val content: View = root.findViewById(R.id.content)
         private val textColumn: View = root.findViewById(R.id.textColumn)
         private val title: TextView = root.findViewById(R.id.title)
         private val artist: TextView = root.findViewById(R.id.artist)
@@ -730,24 +731,25 @@ class IslandRenderer(
                 icon.showLogo(p.logo, readableAccent(p.accentColor))
             }
             val clearance = cameraClearance(g)
+            val cameraInset = expandedTopInset(g)
+            content.setPadding(0, cameraInset, 0, 0)
             textColumn.setPadding(0, clearance, 0, 0)
             // Overlay the live clock in the camera's upper-right corner. Size it to the
             // available half-width so it never crosses the camera or creates another line.
-            val cameraInset = expandedTopInset(g)
             val peekCardWidth = min(g.expandedWidth, dp(Tweaks.f("peek_width").toInt()).toFloat())
             val cornerWidth = (peekCardWidth / 2f - g.expandedMargin - dp(4))
                 .toInt().coerceAtLeast(dp(72))
-            val hasCameraCorners = cameraInset > 0 || clearance > 0
+            val hasCameraCorners = g.isPortrait && g.hasCutout
             contextSource.text = cornerSourceLabel(p)
             contextSource.maxWidth = cornerWidth
             contextSource.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tweaks.f("peek_corner_text_size"))
             contextSource.visibility = if (hasCameraCorners && Tweaks.b("peek_context_source")) View.VISIBLE else View.GONE
-            contextSource.translationY = cameraInset.toFloat()
+            contextSource.translationY = (g.compactHeight / 2f - g.expandedMargin - dp(5)).coerceAtLeast(0f)
 
             contextTime.maxWidth = cornerWidth
             contextTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tweaks.f("peek_corner_text_size"))
             contextTime.visibility = if (hasCameraCorners && Tweaks.b("peek_context_time")) View.VISIBLE else View.GONE
-            contextTime.translationY = cameraInset.toFloat()
+            contextTime.translationY = (g.compactHeight / 2f - g.expandedMargin - dp(5)).coerceAtLeast(0f)
             icon.visibility = if (Tweaks.b("peek_avatar")) View.VISIBLE else View.GONE
             icon.updateLayoutParams<ViewGroup.LayoutParams> {
                 width = dp(Tweaks.f("peek_icon_dp").toInt())
