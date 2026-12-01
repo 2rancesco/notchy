@@ -204,7 +204,7 @@ class IslandRenderer(
                     if (!unlockAnimated) {
                         unlockAnimated = true
                         statusIcon.setImageResource(R.drawable.ic_lock)
-                        statusIcon.postDelayed(::playUnlock, 320)
+                        statusIcon.post(::playUnlock)
                     }
                 } else {
                     statusIcon.setImageResource(iconRes)

@@ -72,6 +72,7 @@ object IslandStore {
     private val transientQueue = ArrayDeque<Transient>()
     private var currentTransient: IslandContent? = null
     private var transientShownAt = 0L
+    private var currentTransientDurationMs = 0L
     private var pinned = false
     private val endTransient = Runnable { advanceTransient() }
     private val endTestTransient = Runnable {
@@ -211,6 +212,22 @@ object IslandStore {
             else -> enabled.batteryAlerts
         }
         if (!allowed) return
+        // Unlock is time-sensitive: show it immediately rather than making it wait behind a
+        // notification or another transient. Put the interrupted item back at the front of the
+        // queue with only its remaining time, so it can resume afterwards.
+        if (status.kind == IslandContent.Status.Kind.UNLOCK) {
+            transientQueue.removeAll { it.content is IslandContent.Status }
+            val covered = currentTransient
+            if (covered != null && covered.key != status.key) {
+                val elapsed = SystemClock.elapsedRealtime() - transientShownAt
+                val remaining = if (pinned) currentTransientDurationMs
+                    else (currentTransientDurationMs - elapsed).coerceAtLeast(0L)
+                if (remaining >= 300L) transientQueue.addFirst(Transient(covered, remaining))
+            }
+            showNow(status, status.duration())
+            return
+        }
+
         // Flipping the ringer switch repeatedly replaces the previous moment instead of queueing.
         transientQueue.removeAll { it.content is IslandContent.Status }
         if (currentTransient is IslandContent.Status) {
@@ -330,6 +347,7 @@ object IslandStore {
         handler.removeCallbacks(endTransient)
         val next = transientQueue.removeFirstOrNull()
         currentTransient = next?.content
+        currentTransientDurationMs = next?.durationMs ?: 0L
         transientShownAt = SystemClock.elapsedRealtime()
         if (next != null) {
             val waiting = transientQueue.isNotEmpty() && next.content is IslandContent.Peek
@@ -339,6 +357,7 @@ object IslandStore {
     }
 
     private fun restartTimer(durationMs: Long) {
+        currentTransientDurationMs = durationMs
         handler.removeCallbacks(endTransient)
         handler.postDelayed(endTransient, durationMs)
     }
@@ -375,15 +394,23 @@ object IslandStore {
         }
 
         val queuedPeeks = transientQueue.count { it.content is IslandContent.Peek }
+        val underlying = activities.firstOrNull()
         testTransient?.let { test ->
             return Snapshot(
                 primary = test,
+                secondary = underlying?.takeIf { it.key != test.key },
                 alertKey = testExpandedKey?.takeIf { it == test.key },
                 queuedPeeks = queuedPeeks,
             )
         }
         val transient = currentTransient
-        if (transient != null) return Snapshot(primary = transient, queuedPeeks = queuedPeeks)
+        if (transient != null) {
+            return Snapshot(
+                primary = transient,
+                secondary = underlying?.takeIf { it.key != transient.key },
+                queuedPeeks = queuedPeeks,
+            )
+        }
         val primary = activities.getOrNull(0)
         val secondary = activities.getOrNull(1)
         val alert = alertKey?.takeIf { it == primary?.key || it == secondary?.key }

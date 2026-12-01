@@ -155,6 +155,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
 
     /** Key of the activity the user expanded with touch and hold. */
     private var expandedKey: String? = null
+    private var displayedExpandedKey: String? = null
 
     /**
      * While a card stays open for the same content, it may grow but never shrinks. Updates
@@ -218,6 +219,8 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     private val autoCollapse: Runnable = Runnable { if (!renderer.isComposing) collapse() }
 
     private var touchingBubble = false
+    /** Prevent a bounds update during expansion from treating the same gesture as an outside tap. */
+    private var pointerSequenceActive = false
 
     private val tapDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
@@ -323,11 +326,14 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
 
     fun setSnapshot(snapshot: IslandStore.Snapshot) {
         val keys = setOfNotNull(snapshot.primary?.key, snapshot.secondary?.key)
-        if (expandedKey != null && expandedKey !in keys) {
+        val primaryChanged = snapshot.primary?.key != primary?.key
+        val coveredExpandedActivity = primaryChanged &&
+            snapshot.primary.isTransient() && snapshot.secondary?.key == expandedKey
+        if (expandedKey != null && (expandedKey !in keys || coveredExpandedActivity)) {
             expandedKey = null
             removeCallbacks(autoCollapse)
         }
-        if (snapshot.primary?.key != primary?.key && renderer.isComposing) renderer.cancelCompose()
+        if (primaryChanged && renderer.isComposing) renderer.cancelCompose()
         primary = snapshot.primary
         secondary = snapshot.secondary
         alertKey = snapshot.alertKey
@@ -532,8 +538,15 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         mode = resolveMode()
 
         val expanded = expandedContent().takeIf { mode == Mode.EXPANDED }
-        if (expanded != null) peekExpanded = expanded is IslandContent.Peek
-        if (expanded != null) expandedSlot.show(renderer.bindExpanded(expanded, g))
+        val expandedContentChanged = expanded?.key != displayedExpandedKey
+        if (expanded != null) {
+            if (expandedContentChanged) expandedSlot.animate().cancel()
+            if (expanded != null) peekExpanded = expanded is IslandContent.Peek
+            expandedSlot.show(renderer.bindExpanded(expanded, g))
+            displayedExpandedKey = expanded.key
+        } else {
+            displayedExpandedKey = null
+        }
         if (expanded?.key != floorKey) {
             floorKey = expanded?.key
             expandedHeightFloor = 0f
@@ -559,14 +572,20 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         springs[3].animateToFinalPosition(t[3])
         springs[7].animateToFinalPosition(t[4])
 
-        // The bubble splits off whichever end of the pill it sits beside, and tucks back in.
+        // Keep the activity underneath a full notification peek as a small, animated bubble.
         val a = arrangement!!
         val wasShowingBubble = showingBubble
-        showingBubble = mode == Mode.COMPACT && g.isPortrait && secondary != null && bubbleSlot.childCount > 0
+        val expandedPeek = mode == Mode.EXPANDED &&
+            (primary as? IslandContent.Peek)?.compact == false
+        showingBubble = g.isPortrait && secondary != null && bubbleSlot.childCount > 0 &&
+            (mode == Mode.COMPACT || expandedPeek)
         val pillLeft = t[0] - t[1] / 2
         val pillRight = t[0] + t[1] / 2
         val tucked = if (a.bubbleLeft >= pillRight) pillRight - a.bubbleWidth else pillLeft
         if (showingBubble && !wasShowingBubble) {
+            bubbleSlot.alpha = 0f
+            bubbleSlot.scaleX = 0.78f
+            bubbleSlot.scaleY = 0.78f
             bubbleLeft.value = tucked
             springs[4].cancel()
         }
@@ -574,7 +593,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         springs[5].animateToFinalPosition(a.bubbleWidth)
         springs[6].animateToFinalPosition(if (showingBubble) 1f else 0f)
 
-        fadeContent(previous)
+        fadeContent(previous, expandedContentChanged)
         if (mode != previous && mode == Mode.EXPANDED && previous != Mode.HIDDEN) {
             performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
         }
@@ -582,35 +601,44 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         invalidate()
     }
 
-    private fun fadeContent(previous: Mode) {
+    private fun fadeContent(previous: Mode, expandedContentChanged: Boolean) {
+        // A new state can arrive while a fade is running. Stop the previous animator before
+        // starting the next one so an old end action cannot hide a newly opened card.
+        listOf(leadingSlot, trailingSlot, bubbleSlot, expandedSlot).forEach { it.animate().cancel() }
+
         val compactAlpha = if (mode == Mode.COMPACT) 1f else 0f
         val expandedAlpha = if (mode == Mode.EXPANDED) 1f else 0f
-        // Content waits for the pill to start growing, but leaves immediately when shrinking.
+        // Let the new shape lead the content by only a few frames, rather than a visible pause.
         listOf(leadingSlot, trailingSlot).forEach {
             it.animate().alpha(compactAlpha)
-                .setStartDelay(if (compactAlpha > 0 && previous != Mode.COMPACT) 90 else 0)
-                .setDuration(if (compactAlpha > 0) 220 else 100)
+                .setStartDelay(if (compactAlpha > 0 && previous != Mode.COMPACT) 35 else 0)
+                .setDuration(if (compactAlpha > 0) 190 else 110)
                 .withEndAction(::releaseStaleViews)
                 .start()
         }
         bubbleSlot.animate().alpha(if (showingBubble) 1f else 0f)
-            .setStartDelay(if (showingBubble) 120 else 0)
-            .setDuration(if (showingBubble) 220 else 100)
+            .scaleX(if (showingBubble) 1f else 0.9f)
+            .scaleY(if (showingBubble) 1f else 0.9f)
+            .setStartDelay(0)
+            .setDuration(if (showingBubble) 190 else 110)
+            .setInterpolator(DecelerateInterpolator())
             .withEndAction(::releaseStaleViews)
             .start()
 
-        val enteringExpanded = mode == Mode.EXPANDED && previous != Mode.EXPANDED
+        val enteringExpanded = mode == Mode.EXPANDED &&
+            (previous != Mode.EXPANDED || expandedContentChanged)
         if (enteringExpanded) {
-            expandedSlot.scaleX = 0.92f
-            expandedSlot.scaleY = 0.92f
+            expandedSlot.alpha = 0f
+            expandedSlot.scaleX = 0.94f
+            expandedSlot.scaleY = 0.94f
         }
         expandedSlot.pivotX = expandedSlot.width / 2f
         expandedSlot.pivotY = 0f
         // Invisible (not just transparent) when collapsed so its buttons can't catch taps.
         if (expandedAlpha > 0) expandedSlot.visibility = View.VISIBLE
         expandedSlot.animate().alpha(expandedAlpha).scaleX(1f).scaleY(1f)
-            .setStartDelay(if (enteringExpanded) 80 else 0)
-            .setDuration(if (expandedAlpha > 0) 260 else 90)
+            .setStartDelay(0)
+            .setDuration(if (expandedAlpha > 0) 230 else 110)
             .setInterpolator(DecelerateInterpolator())
             .withEndAction { if (mode != Mode.EXPANDED) expandedSlot.visibility = View.INVISIBLE }
             .start()
@@ -756,9 +784,19 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         currentBubble(bubbleRect)
         bubblePath.rewind()
         bubblePath.addRoundRect(bubbleRect, g.compactHeight / 2, g.compactHeight / 2, Path.Direction.CW)
-        drawShape(canvas, bubblePath, bubbleAlphaValue, secondary)
 
-        if (pillAlphaValue > 0.01f || bubbleAlphaValue > 0.01f) super.dispatchDraw(canvas)
+        if (pillAlphaValue > 0.01f || bubbleAlphaValue > 0.01f) {
+            // Draw the main card first, then the minimized activity on top. This keeps the
+            // underlay visible even when the expanded notification overlaps the camera area.
+            for (i in 0 until childCount) {
+                val child = getChildAt(i)
+                if (child !== bubbleSlot) drawChild(canvas, child, drawingTime)
+            }
+            if (bubbleAlphaValue > 0.01f) {
+                drawShape(canvas, bubblePath, bubbleAlphaValue, secondary)
+                drawChild(canvas, bubbleSlot, drawingTime)
+            }
+        }
         canvas.restoreToCount(save)
     }
 
@@ -805,7 +843,9 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     /** Handles a touch from the touch window. [ev] is in screen coordinates. */
     fun dispatchScreenTouch(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE) {
-            onOutsideTouch()
+            // Resizing the touch window as the island expands can produce an outside event for
+            // the very gesture that opened it. Only a fresh outside tap should dismiss the card.
+            if (!pointerSequenceActive) onOutsideTouch()
             return true
         }
         if (mode == Mode.IDLE) return idleDetector.onTouchEvent(ev)
@@ -816,6 +856,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
                 onOutsideTouch()
                 return false
             }
+            pointerSequenceActive = true
             // Touching an alert keeps it open, as if the user had expanded it.
             if (expandedKey == null && alertKey != null && mode == Mode.EXPANDED) expandedKey = alertKey
             if (primary is IslandContent.Controls || mode == Mode.EXPANDED && primary is IslandContent.Peek) {
@@ -823,9 +864,17 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
             }
             scheduleAutoCollapse()
         }
-        if (touchingBubble) return bubbleDetector.onTouchEvent(ev)
-        swipeDetector.onTouchEvent(ev)
-        return super.dispatchTouchEvent(ev)
+        val handled = if (touchingBubble) {
+            bubbleDetector.onTouchEvent(ev)
+        } else {
+            swipeDetector.onTouchEvent(ev)
+            super.dispatchTouchEvent(ev)
+        }
+        if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+            pointerSequenceActive = false
+            touchingBubble = false
+        }
+        return handled
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -950,6 +999,8 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     override fun onDetachedFromWindow() {
         springs.forEach { it.cancel() }
         removeCallbacks(autoCollapse)
+        pointerSequenceActive = false
+        touchingBubble = false
         super.onDetachedFromWindow()
     }
 
