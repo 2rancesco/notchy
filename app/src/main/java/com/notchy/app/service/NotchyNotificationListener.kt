@@ -9,6 +9,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -125,7 +126,7 @@ class NotchyNotificationListener : NotificationListenerService() {
     private fun visibleText(sbn: StatusBarNotification): Triple<String, String, Boolean>? {
         val n = sbn.notification
         val title = n.extras.text(Notification.EXTRA_TITLE).ifBlank { appLabel(sbn.packageName) }
-        val text = n.extras.text(Notification.EXTRA_TEXT)
+        val text = notificationBody(sbn)
         if (!getSystemService(KeyguardManager::class.java).isKeyguardLocked) return Triple(title, text, false)
         if (n.visibility == Notification.VISIBILITY_SECRET) return null
 
@@ -136,11 +137,31 @@ class NotchyNotificationListener : NotificationListenerService() {
         val public = n.publicVersion?.extras
         return Triple(
             public?.text(Notification.EXTRA_TITLE).orEmpty().ifBlank { appLabel(sbn.packageName) },
-            public?.text(Notification.EXTRA_TEXT).orEmpty().ifBlank { getString(R.string.new_notification) },
+            public?.text(Notification.EXTRA_TEXT).orEmpty().ifBlank { notificationBody(sbn).ifBlank { getString(R.string.new_notification) } },
             true,
         )
     }
 
+    /**
+     * MessagingStyle notifications (including Instagram DMs on supported versions)
+     * can store the actual message in EXTRA_MESSAGES rather than EXTRA_TEXT.
+     */
+    private fun notificationBody(sbn: StatusBarNotification): String {
+        val extras = sbn.notification.extras
+        val latest = runCatching {
+            extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+                ?.mapNotNull { it as? Bundle }
+                ?.mapNotNull { it.getCharSequence("text")?.toString()?.trim()?.takeIf(String::isNotBlank) }
+                ?.lastOrNull()
+        }.getOrNull()
+        if (!latest.isNullOrBlank()) return latest
+        return sequenceOf(
+            extras.text(Notification.EXTRA_TEXT),
+            extras.text(Notification.EXTRA_BIG_TEXT),
+            extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)?.toString().orEmpty(),
+            extras.getCharSequence(Notification.EXTRA_INFO_TEXT)?.toString().orEmpty(),
+        ).map(String::trim).firstOrNull(String::isNotBlank).orEmpty()
+    }
     /**
      * Whether Android will show its own heads-up pop-up for a notification of [importance].
      * Third-party apps can't suppress that pop-up, so the island shows a small chip instead
