@@ -219,8 +219,9 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     private val autoCollapse: Runnable = Runnable { if (!renderer.isComposing) collapse() }
 
     private var touchingBubble = false
-    /** Prevent a bounds update during expansion from treating the same gesture as an outside tap. */
+    /** Keep the touch window stable while a finger is down; resize it after the gesture ends. */
     private var pointerSequenceActive = false
+    private var pendingWindowUpdate = false
 
     private val tapDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
@@ -700,6 +701,11 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
             ceil(bounds.bottom).toInt(),
         )
         val touchable = mode != Mode.HIDDEN
+        if (pointerSequenceActive) {
+            pendingWindowUpdate = true
+            return
+        }
+        pendingWindowUpdate = false
         host.onWindowBoundsChanged(rect, touchable, watchOutside = mode == Mode.EXPANDED)
     }
 
@@ -848,7 +854,12 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
             if (!pointerSequenceActive) onOutsideTouch()
             return true
         }
-        if (mode == Mode.IDLE) return idleDetector.onTouchEvent(ev)
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) pointerSequenceActive = true
+        if (mode == Mode.IDLE) {
+            val handled = idleDetector.onTouchEvent(ev)
+            finishPointerSequenceIfNeeded(ev)
+            return handled
+        }
         // Children are laid out in screen coordinates too, so no translation is needed.
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             touchingBubble = showingBubble && currentBubble(bubbleRect).contains(ev.x, ev.y)
@@ -870,11 +881,15 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
             swipeDetector.onTouchEvent(ev)
             super.dispatchTouchEvent(ev)
         }
-        if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
-            pointerSequenceActive = false
-            touchingBubble = false
-        }
+        finishPointerSequenceIfNeeded(ev)
         return handled
+    }
+
+    private fun finishPointerSequenceIfNeeded(ev: MotionEvent) {
+        if (ev.actionMasked != MotionEvent.ACTION_UP && ev.actionMasked != MotionEvent.ACTION_CANCEL) return
+        pointerSequenceActive = false
+        touchingBubble = false
+        if (pendingWindowUpdate) updateWindow(animating = springs.any { it.isRunning })
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -1000,6 +1015,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         springs.forEach { it.cancel() }
         removeCallbacks(autoCollapse)
         pointerSequenceActive = false
+        pendingWindowUpdate = false
         touchingBubble = false
         super.onDetachedFromWindow()
     }
