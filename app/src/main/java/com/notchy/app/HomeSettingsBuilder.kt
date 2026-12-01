@@ -91,6 +91,22 @@ class HomeSettingsBuilder(
     private fun addSectionCard(name: String, descriptionRes: Int?, definitions: List<Tweaks.Def>) {
         val parts = createCard(name, descriptionRes)
         addSettingsRows(parts.rows, definitions)
+        // Familiar Android Settings behaviour: each category is a compact row that expands
+        // only when requested, keeping the main settings page easy to scan.
+        parts.rows.visibility = View.GONE
+        val title = parts.card.findViewById<TextView>(R.id.homeSettingsTitle)
+        val description = parts.card.findViewById<TextView>(R.id.homeSettingsDescription)
+        title.text = "$name  ›"
+        title.isClickable = true
+        title.isFocusable = true
+        title.setPadding(0, dp(4), 0, dp(4))
+        title.setOnClickListener {
+            val expanded = parts.rows.visibility != View.VISIBLE
+            parts.rows.visibility = if (expanded) View.VISIBLE else View.GONE
+            title.text = name + if (expanded) "  ⌄" else "  ›"
+            description.visibility = if (expanded) View.VISIBLE else View.GONE
+        }
+        description.visibility = View.GONE
         advancedContainer.addView(parts.card)
     }
 
