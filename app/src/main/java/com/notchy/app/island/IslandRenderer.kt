@@ -706,7 +706,7 @@ class IslandRenderer(
                     p.packageName.substringAfterLast('.').replaceFirstChar { it.uppercase() }
                 }
             }
-            val kind = if (p.reply != null || p.packageName == WHATSAPP_PACKAGE) {
+            val kind = if (p.reply != null || p.packageName == WHATSAPP_PACKAGE || p.packageName == INSTAGRAM_PACKAGE) {
                 context.getString(R.string.peek_context_message)
             } else {
                 context.getString(R.string.peek_context_alert)
@@ -742,12 +742,12 @@ class IslandRenderer(
             contextSource.maxWidth = cornerWidth
             contextSource.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tweaks.f("peek_corner_text_size"))
             contextSource.visibility = if (hasCameraCorners && Tweaks.b("peek_context_source")) View.VISIBLE else View.GONE
-            contextSource.translationY = -cameraInset.toFloat()
+            contextSource.translationY = cameraInset.toFloat()
 
             contextTime.maxWidth = cornerWidth
             contextTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, Tweaks.f("peek_corner_text_size"))
             contextTime.visibility = if (hasCameraCorners && Tweaks.b("peek_context_time")) View.VISIBLE else View.GONE
-            contextTime.translationY = -cameraInset.toFloat()
+            contextTime.translationY = cameraInset.toFloat()
             icon.visibility = if (Tweaks.b("peek_avatar")) View.VISIBLE else View.GONE
             icon.updateLayoutParams<ViewGroup.LayoutParams> {
                 width = dp(Tweaks.f("peek_icon_dp").toInt())
@@ -1089,6 +1089,7 @@ class IslandRenderer(
         /** Notification pop-up: avatar size, and whether the reply row / quick replies show. */
         private const val PEEK_ICON_DP = 34
         private const val WHATSAPP_PACKAGE = "com.whatsapp"
+        private const val INSTAGRAM_PACKAGE = "com.instagram.android"
         private const val SHOW_PEEK_REPLY = false
         private const val LEADING = Gravity.END
         private const val TRAILING = Gravity.START
