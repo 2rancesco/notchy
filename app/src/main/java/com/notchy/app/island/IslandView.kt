@@ -854,8 +854,8 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
             if (!pointerSequenceActive) onOutsideTouch()
             return true
         }
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) pointerSequenceActive = true
         if (mode == Mode.IDLE) {
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN) pointerSequenceActive = true
             val handled = idleDetector.onTouchEvent(ev)
             finishPointerSequenceIfNeeded(ev)
             return handled
