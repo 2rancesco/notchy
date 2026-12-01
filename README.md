@@ -10,7 +10,7 @@ Notchy brings a Dynamic Island–style live pill to Android. It sits around the 
 
 [Download the latest APK](https://github.com/2rancesco/notchy/releases/latest/download/notchy.apk) · [Build history](https://github.com/2rancesco/notchy/actions)
 
-The APK is built by the repository's GitHub Actions workflow. Download it on your phone and open it to install. Android may ask you to allow installs from the browser or file manager you used.
+The APK is built by the repository's GitHub Actions workflow. The latest release includes a SHA-256 checksum file (`notchy.apk.sha256`) so you can verify the APK. Download it on your phone and open it to install. Android may ask you to allow installs from the browser or file manager you used.
 
 ## Install and first-run setup
 
@@ -82,7 +82,7 @@ A minified release APK can be built with `./gradlew assembleRelease` (or `gradle
 
 ## Privacy and permissions
 
-Notchy runs its overlay on-device. Notification access is used for the notification and media features; the accessibility service hosts the overlay, observes system-window bounds for fullscreen handling and invokes the system actions the user selects. Bluetooth and camera permissions are optional and used only by their corresponding features. Notchy does not upload notification content.
+Notchy runs its overlay on-device. Notification access is used for notification and media features. The accessibility service draws the overlay, checks foreground-app and system-window visibility/position information for fullscreen handling, and invokes system actions selected by the user. It does not read text/content inside other apps' windows. Bluetooth and camera permissions are optional and used only by their corresponding features. Notchy does not upload notification content or window information.
 
 ## Project structure
 
