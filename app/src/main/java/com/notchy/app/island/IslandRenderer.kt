@@ -658,6 +658,7 @@ class IslandRenderer(
     }
 
     private inner class PeekCard(val root: View) {
+        private val content: View = root.findViewById(R.id.content)
         private val icon: ImageView = root.findViewById(R.id.icon)
         private val textColumn: View = root.findViewById(R.id.textColumn)
         private val contextSource: TextView = root.findViewById(R.id.contextSource)
