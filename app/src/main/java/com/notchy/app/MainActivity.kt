@@ -67,6 +67,10 @@ class MainActivity : AppCompatActivity() {
         binding.switchDevices.isChecked = granted
     }
 
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        showStatus(binding.cameraPermissionDot, binding.enableCameraPermission, granted)
+    }
+
     private val saveSettingsFile = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
@@ -178,6 +182,8 @@ class MainActivity : AppCompatActivity() {
                 .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component.flattenToString())
             if (!open(detail)) open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
+        binding.enableCameraPermission.setOnClickListener { cameraPermission.launch(Manifest.permission.CAMERA) }
+        binding.enableBluetoothPermission.setOnClickListener { bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT) }
         binding.openAppInfo.setOnClickListener {
             open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()))
         }
@@ -188,6 +194,8 @@ class MainActivity : AppCompatActivity() {
         val notifications = packageName in NotificationManagerCompat.getEnabledListenerPackages(this)
         showStatus(binding.accessibilityDot, binding.enableAccessibility, accessibility)
         showStatus(binding.notificationsDot, binding.enableNotifications, notifications)
+        showStatus(binding.cameraPermissionDot, binding.enableCameraPermission, checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+        showStatus(binding.bluetoothPermissionDot, binding.enableBluetoothPermission, hasBluetoothPermission())
         binding.restrictedGroup.visibility = if (accessibility && notifications) View.GONE else View.VISIBLE
     }
 
