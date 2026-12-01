@@ -10,6 +10,10 @@
     <string name="perm_accessibility">Island overlay</string>
     <string name="perm_accessibility_desc">Accessibility permission, used only to draw above the status bar and to hide in fullscreen and excluded apps. Notchy never reads what\'s inside other apps.</string>
     <string name="perm_notifications">Notification access</string>
+    <string name="perm_camera">Camera access</string>
+    <string name="perm_camera_desc">Used by Quick Shot to take photos when you use the camera control.</string>
+    <string name="perm_bluetooth">Bluetooth device access</string>
+    <string name="perm_bluetooth_desc">Used to detect connected earbuds and display their name and battery level.</string>
     <string name="perm_notifications_desc">Needed for music controls, notification peeks and live activities like timers and navigation. Nothing leaves your phone.</string>
     <string name="enable">Enable</string>
     <string name="enabled">Enabled</string>
