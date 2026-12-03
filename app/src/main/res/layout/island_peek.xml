@@ -89,6 +89,28 @@
             android:src="@drawable/ic_reply" />
     </LinearLayout>
 
+    <!-- One-tap copy for verification codes. -->
+    <LinearLayout
+        android:id="@+id/codeRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="start"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/codeChip"
+            style="@style/IslandText.Title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/island_chip_bg"
+            android:paddingStart="16dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="8dp" />
+    </LinearLayout>
+
     <!-- Typing a reply. -->
     <LinearLayout
         android:id="@+id/composeRow"
