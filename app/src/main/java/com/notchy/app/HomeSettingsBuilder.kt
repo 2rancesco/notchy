@@ -2,7 +2,9 @@ package com.notchy.app
 
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -45,9 +47,40 @@ class HomeSettingsBuilder(
         0xFFBF5AF2.toInt(), 0xFFFF2D55.toInt(), 0xFF8E8E93.toInt(), 0x80000000.toInt(),
     )
 
+    /** One expandable category card, so search and reset can reach its rows. */
+    private class Section(
+        val name: String,
+        val parts: CardParts,
+        val title: TextView,
+        val description: TextView,
+    ) {
+        fun setExpanded(expanded: Boolean) {
+            parts.rows.visibility = if (expanded) View.VISIBLE else View.GONE
+            title.text = name + if (expanded) "  ⌄" else "  ›"
+            description.visibility = if (expanded && description.text.isNotEmpty()) View.VISIBLE else View.GONE
+        }
+    }
+
+    private val sections = mutableListOf<Section>()
+    private val rowViews = mutableMapOf<String, View>()
+    private val expandedGroups = mutableSetOf<String>()
+    private var backupCard: View? = null
+    private var searchBox: EditText? = null
+    private var query = ""
+
+    /** Options that only matter when another switch is on; they dim while it is off. */
+    private val dependencies = mapOf(
+        "media_scrim" to "media_cover",
+        "media_thumb" to "media_cover",
+        "peek_icon_dp" to "peek_avatar",
+        "peek_corner_style" to "peek_context_source",
+    )
+
     private val categoryOrder = listOf(
         "Appearance",
+        "Outline",
         "Notifications",
+        "Pop-up layout",
         "Live activities",
         "Quick controls",
         "Quick Shot",
@@ -58,6 +91,8 @@ class HomeSettingsBuilder(
 
     private val categoryDescriptions = mapOf(
         "Appearance" to R.string.home_appearance_desc,
+        "Outline" to R.string.home_outline_desc,
+        "Pop-up layout" to R.string.home_popup_layout_desc,
         "Notifications" to R.string.home_notifications_desc,
         "Live activities" to R.string.home_live_desc,
         "Quick controls" to R.string.home_controls_desc,
@@ -70,6 +105,15 @@ class HomeSettingsBuilder(
     fun render() {
         advancedContainer.removeAllViews()
         musicContainer.removeAllViews()
+        sections.clear()
+        rowViews.clear()
+        advancedContainer.addView(
+            searchField(),
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(8) },
+        )
 
         // Media-specific options stay immediately beneath the switch that enables the player.
         addSettingsRows(musicContainer, Tweaks.defs.filter { it.group == "Music player" })
@@ -79,34 +123,106 @@ class HomeSettingsBuilder(
             .filter { it.group != "Position & size" && it.group != "Music player" }
             .groupBy { it.group }
 
-        categoryOrder.forEach { group ->
+        // Any group missing from the list above still shows up at the end instead of vanishing.
+        (categoryOrder + settingsByGroup.keys.filter { it !in categoryOrder }).forEach { group ->
             val definitions = settingsByGroup[group] ?: return@forEach
             addSectionCard(group, categoryDescriptions[group], definitions)
         }
 
         // Backup actions come last so the setting categories remain the main focus.
         addSettingsBackupCard()
+        updateDependencies()
+        if (query.isNotEmpty()) applySearch()
+    }
+
+    private fun searchField(): EditText {
+        searchBox?.let { return it }
+        val box = EditText(activity).apply {
+            hint = activity.getString(R.string.home_search_hint)
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    query = s?.toString().orEmpty().trim().lowercase()
+                    applySearch()
+                }
+            })
+        }
+        searchBox = box
+        return box
+    }
+
+    /** Filters rows by title; matching categories open, everything else hides. */
+    private fun applySearch() {
+        backupCard?.visibility = if (query.isEmpty()) View.VISIBLE else View.GONE
+        sections.forEach { section ->
+            val rows = section.parts.rows
+            if (query.isEmpty()) {
+                for (i in 0 until rows.childCount) rows.getChildAt(i).visibility = View.VISIBLE
+                section.parts.card.visibility = View.VISIBLE
+                section.setExpanded(section.name in expandedGroups)
+                return@forEach
+            }
+            val nameHit = section.name.lowercase().contains(query)
+            var any = nameHit
+            for (i in 0 until rows.childCount) {
+                val row = rows.getChildAt(i)
+                val hit = nameHit || (row.tag as? String)?.contains(query) == true
+                row.visibility = if (hit) View.VISIBLE else View.GONE
+                if (hit && !nameHit) any = true
+            }
+            section.parts.card.visibility = if (any) View.VISIBLE else View.GONE
+            section.setExpanded(any)
+        }
+    }
+
+    private fun updateDependencies() {
+        dependencies.forEach { (child, parent) ->
+            rowViews[child]?.let { setRowEnabled(it, Tweaks.b(parent)) }
+        }
+    }
+
+    private fun setRowEnabled(view: View, enabled: Boolean) {
+        view.alpha = if (enabled) 1f else 0.4f
+        setEnabledDeep(view, enabled)
+    }
+
+    private fun setEnabledDeep(view: View, enabled: Boolean) {
+        view.isEnabled = enabled
+        if (view is ViewGroup) for (i in 0 until view.childCount) setEnabledDeep(view.getChildAt(i), enabled)
+    }
+
+    private fun resetCategory(name: String, definitions: List<Tweaks.Def>) {
+        definitions.filter { it.inReset }.forEach { Tweaks.reset(it.key) }
+        render()
+        Toast.makeText(activity, activity.getString(R.string.home_category_reset, name), Toast.LENGTH_SHORT).show()
     }
 
     private fun addSectionCard(name: String, descriptionRes: Int?, definitions: List<Tweaks.Def>) {
         val parts = createCard(name, descriptionRes)
         addSettingsRows(parts.rows, definitions)
+        parts.rows.addView(
+            actionButton(parts.rows, R.string.home_reset_category) { resetCategory(name, definitions) },
+            rowParams(8),
+        )
         // Familiar Android Settings behaviour: each category is a compact row that expands
-        // only when requested, keeping the main settings page easy to scan.
-        parts.rows.visibility = View.GONE
+        // only when requested, and stays open while its own settings are being changed.
         val title = parts.card.findViewById<TextView>(R.id.homeSettingsTitle)
         val description = parts.card.findViewById<TextView>(R.id.homeSettingsDescription)
-        title.text = "$name  ›"
+        val section = Section(name, parts, title, description)
         title.isClickable = true
         title.isFocusable = true
         title.setPadding(0, dp(4), 0, dp(4))
         title.setOnClickListener {
             val expanded = parts.rows.visibility != View.VISIBLE
-            parts.rows.visibility = if (expanded) View.VISIBLE else View.GONE
-            title.text = name + if (expanded) "  ⌄" else "  ›"
-            description.visibility = if (expanded) View.VISIBLE else View.GONE
+            if (expanded) expandedGroups.add(name) else expandedGroups.remove(name)
+            section.setExpanded(expanded)
         }
-        description.visibility = View.GONE
+        section.setExpanded(name in expandedGroups)
+        sections.add(section)
         advancedContainer.addView(parts.card)
     }
 
@@ -132,6 +248,7 @@ class HomeSettingsBuilder(
             rowParams(8),
         )
 
+        backupCard = parts.card
         advancedContainer.addView(parts.card)
     }
 
@@ -153,12 +270,18 @@ class HomeSettingsBuilder(
 
     private fun addSettingsRows(container: LinearLayout, definitions: List<Tweaks.Def>) {
         definitions.forEach { def ->
+            val before = container.childCount
             when (def.kind) {
                 Tweaks.Kind.SWITCH -> addSwitch(container, def)
                 Tweaks.Kind.SLIDER -> addSlider(container, def)
                 Tweaks.Kind.COLOR -> addColor(container, def)
                 Tweaks.Kind.CHOICE -> addChoice(container, def)
                 Tweaks.Kind.TEXT -> addTextSetting(container, def)
+            }
+            if (container.childCount > before) {
+                val row = container.getChildAt(container.childCount - 1)
+                row.tag = def.title.lowercase()
+                rowViews[def.key] = row
             }
         }
     }
@@ -168,7 +291,10 @@ class HomeSettingsBuilder(
             .inflate(R.layout.home_settings_switch, container, false) as MaterialSwitch
         row.text = def.title
         row.isChecked = Tweaks.b(def.key)
-        row.setOnCheckedChangeListener { _, checked -> Tweaks.put(def.key, checked) }
+        row.setOnCheckedChangeListener { _, checked ->
+            Tweaks.put(def.key, checked)
+            updateDependencies()
+        }
         row.setOnLongClickListener { resetOne(def); true }
         container.addView(row, rowParams(0))
     }
