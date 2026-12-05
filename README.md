@@ -27,7 +27,7 @@ On Android 13 and later, a sideloaded app may need **App info → ⋮ → Allow 
 The home screen is organised around the settings that are used most often:
 
 - **Show in the island:** enable or disable music and media, notification previews, ongoing activities, charging and system moments.
-- **Music player:** when **Music & media** is enabled, its player-specific controls appear directly underneath that switch. Album art, scrim strength, thumbnail, seek bar, waveform and paused-player timeout stay beside the option that enables them.
+- **Music player:** when **Music & media** is enabled, its player-specific controls appear directly underneath that switch. Album art, scrim strength, thumbnail, seek bar, waveform, button-bounce animation and paused-player timeout stay beside the option that enables them.
 - **Position:** calibrate horizontal and vertical offsets and island size. These controls are the single source of truth for positioning and are not duplicated in the advanced sections.
 - **Island apps:** choose allowed and priority apps.
 - **Excluded apps:** hide the island while selected apps are in the foreground.
@@ -38,7 +38,7 @@ Quick Shot's camera and countdown preferences are in **Appearance & behaviour �
 ## What appears in the island
 
 - **Media:** album art, playback controls, seek progress and waveform.
-- **Notifications:** compact app/avatar previews, expanded message cards and optional inline replies / quick replies when supported by the notification.
+- **Notifications:** compact app/avatar previews, expanded message cards and optional inline replies / quick replies when supported by the notification. Messages containing a verification code get a one-tap **Copy** button (optionally clearing the clipboard after a delay). The advanced settings have a search box, per-category reset and dim options that depend on a switch that is off.
 - **Live activities:** timers, calls, downloads, navigation and progress notifications.
 - **System moments:** charging, full charge, low battery, ringer changes and unlock.
 - **Quick controls:** flashlight, Quick Shot, screenshot, lock and the drop shelf.
