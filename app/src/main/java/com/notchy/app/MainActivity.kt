@@ -54,6 +54,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
     private lateinit var homeSettingsBuilder: HomeSettingsBuilder
     private lateinit var homeTestingBuilder: HomeTestingBuilder
+    private lateinit var appUpdater: AppUpdater
 
     private val testHandler = Handler(Looper.getMainLooper())
     private var testMediaSession: MediaSession? = null
@@ -95,6 +96,11 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         prefs = Prefs(this)
+        appUpdater = AppUpdater(this, ::renderUpdateState)
+        binding.updateStatus.text = getString(R.string.update_installed_version, BuildConfig.VERSION_NAME)
+        binding.checkUpdates.setOnClickListener { appUpdater.checkForUpdates() }
+        binding.downloadUpdate.setOnClickListener { appUpdater.downloadUpdate() }
+        binding.installUpdate.setOnClickListener { appUpdater.install(this) }
 
         val basePaddingTop = binding.content.paddingTop
         val basePaddingBottom = binding.content.paddingBottom
@@ -154,12 +160,54 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         stopTestSequence()
         clearTestMedia()
+        if (::appUpdater.isInitialized) appUpdater.close()
         super.onDestroy()
     }
 
     override fun onResume() {
         super.onResume()
         refreshPermissions()
+        if (::appUpdater.isInitialized) appUpdater.onResume()
+    }
+
+    private fun renderUpdateState(state: AppUpdateState) {
+        binding.updateProgress.visibility =
+            if (state is AppUpdateState.Downloading) View.VISIBLE else View.GONE
+        binding.downloadUpdate.visibility =
+            if (state is AppUpdateState.Available) View.VISIBLE else View.GONE
+        binding.installUpdate.visibility =
+            if (state is AppUpdateState.Ready || state is AppUpdateState.InstallPermissionRequired) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+        binding.checkUpdates.isEnabled =
+            state !is AppUpdateState.Checking && state !is AppUpdateState.Downloading
+
+        if (state is AppUpdateState.Downloading) {
+            binding.updateProgress.isIndeterminate = state.percent < 0
+            if (state.percent >= 0) {
+                binding.updateProgress.progress = state.percent.coerceIn(0, 100)
+            }
+        } else {
+            binding.updateProgress.isIndeterminate = false
+            binding.updateProgress.progress = 0
+        }
+
+        binding.updateStatus.text = when (state) {
+            AppUpdateState.Checking -> getString(R.string.update_checking)
+            is AppUpdateState.UpToDate -> getString(R.string.update_up_to_date, state.versionName)
+            is AppUpdateState.Available -> getString(R.string.update_available, state.versionName)
+            is AppUpdateState.Downloading -> if (state.percent >= 0) {
+                getString(R.string.update_downloading_percent, state.percent)
+            } else {
+                getString(R.string.update_downloading)
+            }
+            is AppUpdateState.Ready -> getString(R.string.update_ready, state.versionName)
+            AppUpdateState.InstallPermissionRequired -> getString(R.string.update_allow_installs)
+            AppUpdateState.SignatureMismatch -> getString(R.string.update_signature_mismatch)
+            is AppUpdateState.Failed -> getString(R.string.update_error, state.message)
+        }
     }
 
     // --- Permissions -------------------------------------------------------------------------

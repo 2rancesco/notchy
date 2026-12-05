@@ -24,33 +24,69 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      # Restore the persistent key, if configured, to preserve in-place updates.
-      - name: Restore signing key
+
+      # A private, stable keystore is required for in-place Android updates.
+      # Configure NOTCHY_KEYSTORE_BASE64 and NOTCHY_KEYSTORE_PASSWORD in repository Actions secrets.
+      - name: Configure permanent release signing
+        id: signing
         env:
-          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
-        if: env.DEBUG_KEYSTORE_BASE64 != ''
+          NOTCHY_KEYSTORE_BASE64: ${{ secrets.NOTCHY_KEYSTORE_BASE64 }}
+          NOTCHY_KEYSTORE_PASSWORD: ${{ secrets.NOTCHY_KEYSTORE_PASSWORD }}
         run: |
-          mkdir -p ~/.android
-          echo "$DEBUG_KEYSTORE_BASE64" | base64 --decode > ~/.android/debug.keystore
+          if [ -z "$NOTCHY_KEYSTORE_BASE64" ] || [ -z "$NOTCHY_KEYSTORE_PASSWORD" ]; then
+            echo "::warning::No permanent signing key configured. This run creates a debug-signed test artifact only; it will not publish an in-app update."
+            echo "release_ready=false" >> "$GITHUB_OUTPUT"
+          else
+            mkdir -p "$RUNNER_TEMP"
+            printf '%s' "$NOTCHY_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/notchy-release.jks"
+            echo "NOTCHY_KEYSTORE_FILE=$RUNNER_TEMP/notchy-release.jks" >> "$GITHUB_ENV"
+            echo "NOTCHY_KEYSTORE_PASSWORD=$NOTCHY_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "release_ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set increasing app version
+        run: |
+          VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
+          VERSION_NAME="0.2.${GITHUB_RUN_NUMBER}"
+          echo "NOTCHY_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "NOTCHY_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+
       - name: Build release APK
-        run: ./gradlew assembleRelease --no-daemon
+        run: ./gradlew assembleRelease --no-daemon -PnotchyVersionCode="$NOTCHY_VERSION_CODE" -PnotchyVersionName="$NOTCHY_VERSION_NAME"
+
       - name: Prepare release files
         run: |
           cp app/build/outputs/apk/release/app-release.apk notchy.apk
           sha256sum notchy.apk > notchy.apk.sha256
+          APK_SHA256="$(cut -d ' ' -f1 notchy.apk.sha256)"
+          cat > notchy-update.json <<EOF
+          {
+            "versionCode": $NOTCHY_VERSION_CODE,
+            "versionName": "$NOTCHY_VERSION_NAME",
+            "sha256": "$APK_SHA256",
+            "commit": "$GITHUB_SHA"
+          }
+          EOF
+
       - uses: actions/upload-artifact@v4
         with:
           name: notchy-release
           path: |
             notchy.apk
             notchy.apk.sha256
+            notchy-update.json
+
       - name: Publish as the latest release
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && steps.signing.outputs.release_ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --cleanup-tag --yes || true
-          gh release create latest notchy.apk notchy.apk.sha256 \
+          gh release create latest notchy.apk notchy.apk.sha256 notchy-update.json \
             --target "$GITHUB_SHA" \
-            --title "Notchy (latest build)" \
-            --notes "Built from ${GITHUB_SHA::7} on $(date -u '+%Y-%m-%d %H:%M UTC'). SHA-256 checksum included."
+            --title "Notchy $NOTCHY_VERSION_NAME (latest build)" \
+            --notes "Version $NOTCHY_VERSION_NAME (code $NOTCHY_VERSION_CODE), built from ${GITHUB_SHA::7}. APK SHA-256 checksum included."
+
+      - name: Explain unpublished test build
+        if: github.event_name != 'pull_request' && steps.signing.outputs.release_ready != 'true'
+        run: echo "Latest release was left untouched. Add the permanent signing secrets to publish an APK that supports in-app updates."

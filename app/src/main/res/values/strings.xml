@@ -20,7 +20,7 @@
     <string name="restricted_hint">Toggle greyed out? Android blocks this for apps installed outside the Play Store. Open App info, tap ⋮ then \"Allow restricted settings\", and try again.</string>
     <string name="open_app_info">Open App info</string>
     <string name="disclosure_title">Allow accessibility access?</string>
-    <string name="disclosure_body">Notchy uses Android\'s Accessibility API for two things only:\n\n• Drawing the island above the status bar, which normal apps can\'t do.\n• Knowing which app is in front and whether the status bar is showing, so the island can hide in excluded and fullscreen apps.\n• Knowing where the status bar\'s icons are (their position only), so the island can avoid covering them.\n\nNotchy never reads, stores or shares what\'s inside other apps, and it has no internet permission.</string>
+    <string name="disclosure_body">Notchy uses Android\'s Accessibility API for two things only:\n\n• Drawing the island above the status bar, which normal apps can\'t do.\n• Knowing which app is in front and whether the status bar is showing, so the island can hide in excluded and fullscreen apps.\n• Knowing where the status bar\'s icons are (their position only), so the island can avoid covering them.\n\nNotchy never reads, uploads or shares what\'s inside other apps. Internet access is used only when you choose to check for updates, to contact GitHub and download a Notchy APK.</string>
     <string name="disclosure_continue">Continue to settings</string>
     <string name="cancel">Cancel</string>
 
@@ -174,5 +174,21 @@
     <string name="home_popup_layout_desc">Size and content of the notification pop-up: avatar, text lines, badges and corner information.</string>
     <string name="home_reset_category">Reset this category</string>
     <string name="home_category_reset">%1$s reset to defaults</string>
+
+    <string name="update_title">App updates</string>
+    <string name="update_desc">Check for new Notchy builds and install them here. Your settings stay in place during compatible updates.</string>
+    <string name="update_installed_version">Installed version: %1$s</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking GitHub for updates…</string>
+    <string name="update_up_to_date">You’re up to date · %1$s</string>
+    <string name="update_available">Notchy %1$s is available</string>
+    <string name="update_download">Download update</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_downloading_percent">Downloading update… %1$d%%</string>
+    <string name="update_ready">Version %1$s is ready to install</string>
+    <string name="update_install">Install update</string>
+    <string name="update_allow_installs">Allow Notchy to install apps from this source in Android Settings, then tap Install again.</string>
+    <string name="update_signature_mismatch">This APK uses a different signing key from the installed app, so Android cannot update it in place. A one-time reinstall using the permanent release-signed build is needed; future updates can then install here.</string>
+    <string name="update_error">Update failed: %1$s</string>
     <string name="home_search_hint">Search settings</string>
 </resources>

@@ -31,6 +31,76 @@
             android:textAppearance="?attr/textAppearanceBodyLarge"
             android:textColor="?attr/colorOnSurfaceVariant" />
 
+
+        <!-- App updates -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Material3.CardView.Filled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/update_title"
+                    android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/update_desc"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+
+                <TextView
+                    android:id="@+id/updateStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/updateProgress"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/checkUpdates"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/update_check" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/downloadUpdate"
+                    style="@style/Widget.Material3Expressive.Button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/update_download"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/installUpdate"
+                    style="@style/Widget.Material3Expressive.Button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/update_install"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- Setup -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.Material3.CardView.Filled"
@@ -86,7 +156,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/enableAccessibility"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Material3Expressive.Button.TonalButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/enable" />
@@ -129,7 +199,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/enableNotifications"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Material3Expressive.Button.TonalButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/enable" />
@@ -146,7 +216,7 @@
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/perm_camera" android:textAppearance="?attr/textAppearanceBodyLarge" />
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/perm_camera_desc" android:textAppearance="?attr/textAppearanceBodySmall" android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
-                    <com.google.android.material.button.MaterialButton android:id="@+id/enableCameraPermission" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/enable" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/enableCameraPermission" style="@style/Widget.Material3Expressive.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/enable" />
                 </LinearLayout>
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:gravity="center_vertical" android:orientation="horizontal">
                     <View android:id="@+id/bluetoothPermissionDot" android:layout_width="10dp" android:layout_height="10dp" android:background="@drawable/status_chip_missing" />
@@ -154,7 +224,7 @@
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/perm_bluetooth" android:textAppearance="?attr/textAppearanceBodyLarge" />
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/perm_bluetooth_desc" android:textAppearance="?attr/textAppearanceBodySmall" android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
-                    <com.google.android.material.button.MaterialButton android:id="@+id/enableBluetoothPermission" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/enable" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/enableBluetoothPermission" style="@style/Widget.Material3Expressive.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/enable" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -173,7 +243,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/openAppInfo"
-                        style="@style/Widget.Material3.Button.TextButton"
+                        style="@style/Widget.Material3Expressive.Button.TextButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="-12dp"
@@ -339,7 +409,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/resetPosition"
-                        style="@style/Widget.Material3.Button.TextButton"
+                        style="@style/Widget.Material3Expressive.Button.TextButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/reset" />
@@ -438,14 +508,14 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/chooseAllowed"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Material3Expressive.Button.TonalButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/allowed_apps" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/choosePriority"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Material3Expressive.Button.TonalButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
@@ -490,7 +560,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/chooseExcluded"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/choose" />

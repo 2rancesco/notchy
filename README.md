@@ -129,3 +129,27 @@ Each call returns a bundle containing `ok` and, on failure, `error`. Activities 
 - **Notification previews are missing:** enable **Notifications** and grant Notification access; some apps suppress previews or mark content private.
 - **The pill does not align with the camera:** adjust the Position sliders on the home screen.
 - **The service stops in the background:** some device manufacturers apply aggressive battery restrictions. Allow Notchy to run without battery optimisation where your device provides that option.
+
+## In-app updates
+
+Open **App updates** in Notchy and choose **Check for updates**. Notchy checks the public
+`latest` GitHub release, downloads the APK only when you ask, verifies its SHA-256 checksum,
+package name, version and signing certificate, then opens Android's normal installer. Android
+still asks you to confirm installation; Notchy does not silently install updates.
+
+### One-time release signing setup
+
+Android only accepts an in-place update when the new APK uses the same signing certificate and
+a compatible version code. Earlier test APKs were signed with ephemeral CI debug keys, so they
+cannot be updated in place by a permanently signed release. Back up Notchy settings JSON,
+then install the first APK produced with the permanent release key once. After that, subsequent
+releases can be installed from inside Notchy without uninstalling.
+
+Keep the private signing keystore in a safe offline backup and never commit it to this repository.
+Add these two repository Actions secrets:
+
+- `NOTCHY_KEYSTORE_BASE64`: Base64 contents of the supplied `notchy-release.jks` file.
+- `NOTCHY_KEYSTORE_PASSWORD`: Password supplied with that keystore.
+
+The release workflow publishes the `latest` update only when both secrets are present. Without
+them, it creates a test artifact but deliberately does not replace the in-app update release.

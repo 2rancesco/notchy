@@ -2,6 +2,11 @@ plugins {
     id("com.android.application")
 }
 
+val notchyVersionCode = providers.gradleProperty("notchyVersionCode").orNull?.toIntOrNull() ?: 2
+val notchyVersionName = providers.gradleProperty("notchyVersionName").orNull ?: "0.1.1"
+val releaseKeystoreFile = providers.environmentVariable("NOTCHY_KEYSTORE_FILE").orNull
+val releaseKeystorePassword = providers.environmentVariable("NOTCHY_KEYSTORE_PASSWORD").orNull
+
 android {
     namespace = "com.notchy.app"
     compileSdk = 36
@@ -10,8 +15,19 @@ android {
         applicationId = "com.notchy.app"
         minSdk = 30
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = notchyVersionCode
+        versionName = notchyVersionName
+    }
+
+    signingConfigs {
+        if (!releaseKeystoreFile.isNullOrBlank() && !releaseKeystorePassword.isNullOrBlank()) {
+            create("notchyRelease") {
+                storeFile = file(releaseKeystoreFile)
+                storePassword = releaseKeystorePassword
+                keyAlias = "notchy-release"
+                keyPassword = releaseKeystorePassword
+            }
+        }
     }
 
     buildTypes {
@@ -19,8 +35,13 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Signed with the debug key so the release APK installs for testing.
-            signingConfig = signingConfigs.getByName("debug")
+            // Published builds always use one permanent private key. The debug key is
+            // only a CI fallback while the release signing secrets are being configured.
+            signingConfig = if (!releaseKeystoreFile.isNullOrBlank() && !releaseKeystorePassword.isNullOrBlank()) {
+                signingConfigs.getByName("notchyRelease")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
@@ -31,6 +52,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 }
 

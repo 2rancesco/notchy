@@ -15,8 +15,9 @@ class NotchyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Tweaks.init(this)
-        // The iOS look uses its own palette; the old Material You colours stay available.
-        if (!Tweaks.b("style_ios")) DynamicColors.applyToActivitiesIfAvailable(this)
+        // Settings always follow the device's Material You palette. The island's visual
+        // style remains controlled independently by the user's island-layout setting.
+        DynamicColors.applyToActivitiesIfAvailable(this)
         prefs = Prefs(this)
         prefs.registerListener(prefsListener)
         syncEnabled()
