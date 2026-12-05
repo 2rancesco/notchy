@@ -1,6 +1,7 @@
 package com.notchy.app.service
 
 import android.content.ComponentName
+import android.graphics.Bitmap
 import android.content.Context
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -148,9 +149,11 @@ class MediaTracker(context: Context, private val listener: ComponentName) {
                 ?: m.getString(MediaMetadata.METADATA_KEY_ARTIST)
                 ?: m.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
                 ?: "",
-            art = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-                ?: m.getBitmap(MediaMetadata.METADATA_KEY_ART)
-                ?: m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON),
+            art = safeArtwork(
+                m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                    ?: m.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                    ?: m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON),
+            ),
             isPlaying = isPlaying(),
             durationMs = m.getLong(MediaMetadata.METADATA_KEY_DURATION).coerceAtLeast(0),
             positionMs = state?.position ?: 0,
@@ -163,7 +166,27 @@ class MediaTracker(context: Context, private val listener: ComponentName) {
         )
     }
 
+    /**
+     * Media apps can publish artwork far larger than an overlay needs. Keep the bitmap
+     * used by the compact and expanded cards within a safe GPU texture/memory size.
+     * If a broken or recycled bitmap cannot be prepared, keep playback working without art.
+     */
+    private fun safeArtwork(bitmap: Bitmap?): Bitmap? {
+        if (bitmap == null || bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return null
+
+        val longestEdge = maxOf(bitmap.width, bitmap.height)
+        if (longestEdge <= MAX_ARTWORK_EDGE_PX) return bitmap
+
+        val scale = MAX_ARTWORK_EDGE_PX.toFloat() / longestEdge
+        val width = (bitmap.width * scale).toInt().coerceAtLeast(1)
+        val height = (bitmap.height * scale).toInt().coerceAtLeast(1)
+        return runCatching {
+            Bitmap.createScaledBitmap(bitmap, width, height, true)
+        }.getOrNull()
+    }
+
     private companion object {
         const val PAUSE_DEBOUNCE_MS = 400L
+        const val MAX_ARTWORK_EDGE_PX = 1024
     }
 }

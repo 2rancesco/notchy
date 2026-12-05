@@ -686,6 +686,7 @@ class IslandRenderer(
     }
 
     private inner class PeekCard(val root: View) {
+        private val content: View = root.findViewById(R.id.content)
         private val icon: ImageView = root.findViewById(R.id.icon)
         private val textColumn: View = root.findViewById(R.id.textColumn)
         private val contextSource: TextView = root.findViewById(R.id.contextSource)
@@ -997,7 +998,8 @@ class IslandRenderer(
                     TextView(context).apply {
                         text = item.text ?: item.name
                         setTextColor(Color.WHITE)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)                        maxLines = 4
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                        maxLines = 4
                         ellipsize = TextUtils.TruncateAt.END
                         setPadding(dp(7), dp(6), dp(7), dp(6))
                     },
