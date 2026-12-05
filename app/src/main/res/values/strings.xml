@@ -90,9 +90,9 @@
     <string name="home_reset_confirm_message">All appearance and behaviour settings will return to their defaults. Position calibration is kept and can be reset in the Position section.</string>
     <string name="home_setting_reset">%1$s reset</string>
     <string name="home_invalid_colour">Enter a valid colour such as #4285F4.</string>
-    <string name="home_appearance_desc">Style, colour, outlines, shape and text.</string>
-    <string name="home_notifications_desc">Pop-up size, message content, corner information, badges and replies.</string>
-    <string name="home_live_desc">Progress notifications and ongoing app activity.</string>
+    <string name="home_appearance_desc">Style, colour, opacity, shape and text.</string>
+    <string name="home_notifications_desc">Copy buttons for codes, replies and how notifications are handled.</string>
+    <string name="home_live_desc">Downloads, ongoing activity and battery alerts.</string>
     <string name="home_controls_desc">Choose the controls shown in the island.</string>
     <string name="home_quickshot_desc">Countdown, camera selection and photo quality.</string>
     <string name="home_gestures_desc">Choose how taps, holds and swipes behave.</string>
@@ -168,4 +168,11 @@
     <string name="play_pause">Play or pause</string>
     <string name="previous">Previous track</string>
     <string name="next">Next track</string>
+    <string name="copy_code">Copy %1$s</string>
+    <string name="code_copied">Copied</string>
+    <string name="home_outline_desc">Key line around the island: when it shows, its colour and thickness.</string>
+    <string name="home_popup_layout_desc">Size and content of the notification pop-up: avatar, text lines, badges and corner information.</string>
+    <string name="home_reset_category">Reset this category</string>
+    <string name="home_category_reset">%1$s reset to defaults</string>
+    <string name="home_search_hint">Search settings</string>
 </resources>
