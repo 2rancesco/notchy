@@ -17,6 +17,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -417,7 +418,6 @@ class IslandRenderer(
             )
         }
         private val art: ImageView = root.findViewById(R.id.art)
-        private val content: View = root.findViewById(R.id.content)
         private val textColumn: View = root.findViewById(R.id.textColumn)
         private val title: TextView = root.findViewById(R.id.title)
         private val artist: TextView = root.findViewById(R.id.artist)
@@ -456,8 +456,16 @@ class IslandRenderer(
                 // Flip the icon right away; the session callback confirms a moment later.
                 playPause.setImageResource(if (m.isPlaying) R.drawable.ic_play else R.drawable.ic_pause)
             }
-            previous.setOnClickListener { bound?.controller?.transportControls?.skipToPrevious() }
-            next.setOnClickListener { bound?.controller?.transportControls?.skipToNext() }
+            playPause.setOnTouchListener { v, e -> pressScale(v, e); false }
+            previous.setOnClickListener {
+                bump(it, -1f)
+                bound?.controller?.transportControls?.skipToPrevious()
+            }
+            next.setOnClickListener {
+                bump(it, 1f)
+                bound?.controller?.transportControls?.skipToNext()
+            }
+
             seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
                     if (fromUser) showTimes(progress * 1000L, bound?.durationMs ?: 0)
@@ -542,6 +550,26 @@ class IslandRenderer(
             if (!Tweaks.b("media_seek")) seekRow.visibility = View.GONE
             waveformSlot.visibility = if (Tweaks.b("media_wave")) View.VISIBLE else View.GONE
             return frame
+        }
+
+        /** Nudges a skip button in the direction it skips, then springs it back. */
+        private fun bump(v: View, direction: Float) {
+            if (Tweaks.b("haptics")) v.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            if (!Tweaks.b("media_bump")) return
+            v.animate().cancel()
+            v.animate().translationX(direction * dp(7)).setDuration(70).withEndAction {
+                v.animate().translationX(0f).setDuration(160).setInterpolator(OvershootInterpolator(3f)).start()
+            }.start()
+        }
+
+        /** Shrinks a button slightly while it is held. */
+        private fun pressScale(v: View, e: MotionEvent) {
+            if (!Tweaks.b("media_bump")) return
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.86f).scaleY(0.86f).setDuration(80).start()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(OvershootInterpolator(3f)).start()
+            }
         }
 
         private fun restartTicker() {
@@ -658,7 +686,6 @@ class IslandRenderer(
     }
 
     private inner class PeekCard(val root: View) {
-        private val content: View = root.findViewById(R.id.content)
         private val icon: ImageView = root.findViewById(R.id.icon)
         private val textColumn: View = root.findViewById(R.id.textColumn)
         private val contextSource: TextView = root.findViewById(R.id.contextSource)
@@ -673,6 +700,8 @@ class IslandRenderer(
         private val input: EditText = root.findViewById(R.id.input)
         private val send: View = root.findViewById(R.id.send)
         private val sent: View = root.findViewById(R.id.sent)
+        private val codeRow: View = root.findViewById(R.id.codeRow)
+        private val codeChip: TextView = root.findViewById(R.id.codeChip)
         private var bound: IslandContent.Peek? = null
 
         var composing = false
@@ -777,6 +806,21 @@ class IslandRenderer(
                 replyRow.visibility = if (p.reply != null && !composing) View.VISIBLE else View.GONE
                 composeRow.visibility = if (composing) View.VISIBLE else View.GONE
             }
+            val code = if (Tweaks.b("peek_copy_code")) findCode(p.text) else null
+            codeRow.visibility = if (code != null) View.VISIBLE else View.GONE
+            if (code != null) {
+                codeChip.text = context.getString(R.string.copy_code, code)
+                codeChip.setOnClickListener {
+                    copyCode(code)
+                    codeChip.text = context.getString(R.string.code_copied)
+                    if (Tweaks.b("haptics")) codeChip.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                    codeChip.animate().cancel()
+                    codeChip.animate().scaleX(1.14f).scaleY(1.14f).setDuration(90).withEndAction {
+                        codeChip.animate().scaleX(1f).scaleY(1f).setDuration(220)
+                            .setInterpolator(OvershootInterpolator(3f)).start()
+                    }.start()
+                }
+            }
             chips.removeAllViews()
             if (Tweaks.b("peek_reply")) p.smartReplies.forEachIndexed { index, suggestion ->
                 chips.addView(
@@ -795,6 +839,31 @@ class IslandRenderer(
                 )
             }
             return root
+        }
+
+        /** A 4-8 digit code, but only when the message says it is a code (avoids phone numbers). */
+        private fun findCode(text: String): String? {
+            if (!CODE_HINT.containsMatchIn(text)) return null
+            return CODE_DIGITS.find(text)?.groupValues?.get(1)
+        }
+
+        private fun copyCode(code: String) {
+            val cm = context.getSystemService(android.content.ClipboardManager::class.java) ?: return
+            val clip = android.content.ClipData.newPlainText("code", code)
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                clip.description.extras = android.os.PersistableBundle().apply {
+                    putBoolean("android.content.extra.IS_SENSITIVE", true)
+                }
+            }
+            runCatching { cm.setPrimaryClip(clip) }
+            val clearAfter = Tweaks.ms("peek_code_clear_s")
+            if (clearAfter > 0) {
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    runCatching {
+                        if (android.os.Build.VERSION.SDK_INT >= 28) cm.clearPrimaryClip()
+                    }
+                }, clearAfter)
+            }
         }
 
         private fun openCompose() {
@@ -928,8 +997,7 @@ class IslandRenderer(
                     TextView(context).apply {
                         text = item.text ?: item.name
                         setTextColor(Color.WHITE)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-                        maxLines = 4
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)                        maxLines = 4
                         ellipsize = TextUtils.TruncateAt.END
                         setPadding(dp(7), dp(6), dp(7), dp(6))
                     },
@@ -1088,6 +1156,10 @@ class IslandRenderer(
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private val UNSPECIFIED = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         private const val SHELF_TILE_DP = 60
+
+        /** Words that say a number in a message is a one-time code (English and Italian). */
+        private val CODE_HINT = Regex("(code|otp|verif|passcode|password|pin\\b|one-time|codice|monouso|conferma)", RegexOption.IGNORE_CASE)
+        private val CODE_DIGITS = Regex("(?<![\\d.,+-])(\\d{4,8})(?![\\d.,-])")
 
         /** Notification pop-up: avatar size, and whether the reply row / quick replies show. */
         private const val PEEK_ICON_DP = 34
