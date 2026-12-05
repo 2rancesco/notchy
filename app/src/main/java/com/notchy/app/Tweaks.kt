@@ -45,6 +45,8 @@ object Tweaks {
 
     private const val LOOK = "Appearance"
     private const val POPUP = "Notifications"
+    private const val LAYOUT = "Pop-up layout"
+    private const val OUTLINE = "Outline"
     private const val LIVE = "Live activities"
     private const val MUSIC = "Music player"
     private const val CONTROLS = "Quick controls"
@@ -59,10 +61,10 @@ object Tweaks {
         sw("style_ios", LOOK, "iOS look (black space for the camera, content below it)", true),
         col("island_color", LOOK, "Island colour", 0xFF000000.toInt()),
         sl("island_opacity", LOOK, "Island opacity", 100f, 0f, 100f, 1f, "%"),
-        ch("keyline_mode", LOOK, "Outline (key line)", 0, listOf("Auto (dark mode only)", "Always, content colour", "Off", "Always, custom colour")),
-        col("keyline_color", LOOK, "Outline custom colour", 0xFFFFFFFF.toInt()),
-        sl("keyline_width", LOOK, "Outline width", 1f, 0.5f, 4f, 0.5f, " dp"),
-        sl("keyline_opacity", LOOK, "Outline strength", 110f, 0f, 255f, 5f),
+        ch("keyline_mode", OUTLINE, "Outline (key line)", 0, listOf("Auto (dark mode only)", "Always, content colour", "Off", "Always, custom colour")),
+        col("keyline_color", OUTLINE, "Outline custom colour", 0xFFFFFFFF.toInt()),
+        sl("keyline_width", OUTLINE, "Outline width", 1f, 0.5f, 4f, 0.5f, " dp"),
+        sl("keyline_opacity", OUTLINE, "Outline strength", 110f, 0f, 255f, 5f),
         sl("corner_radius", LOOK, "Corner roundness", 40f, 10f, 60f, 1f, " dp"),
         sl("expanded_margin", LOOK, "Inner padding of cards", 18f, 6f, 28f, 1f, " dp"),
         sl("expanded_width", LOOK, "Max width of cards", 420f, 240f, 520f, 10f, " dp"),
@@ -71,27 +73,32 @@ object Tweaks {
         col("text_secondary", LOOK, "Secondary text colour", 0xA6FFFFFF.toInt()),
 
         // --- Notification pop-up ---
-        sl("peek_width", POPUP, "Pop-up width", 280f, 200f, 420f, 10f, " dp"),
-        sl("peek_lines", POPUP, "Lines of message text", 1f, 1f, 4f, 1f),
-        sw("peek_avatar", POPUP, "Show avatar / app icon", true),
-        sl("peek_icon_dp", POPUP, "Avatar size", 34f, 20f, 56f, 2f, " dp"),
-        sw("peek_badge", POPUP, "Show \"3 new\" / \"+2 more\" badge", true),
-        sw("peek_context_source", POPUP, "Show app and message information in the upper-left corner", true),
-        sw("peek_context_time", POPUP, "Show date and time in the upper-right corner", true),
-        ch("peek_corner_style", POPUP, "Left corner information", 1, listOf("App name", "App + notification type", "Notification type only")),
-        sl("peek_corner_text_size", POPUP, "Corner information text size", 9f, 8f, 12f, 0.5f, " sp"),
+        sl("peek_width", LAYOUT, "Pop-up width", 280f, 200f, 420f, 10f, " dp"),
+        sl("peek_lines", LAYOUT, "Lines of message text", 1f, 1f, 4f, 1f),
+        sw("peek_avatar", LAYOUT, "Show avatar / app icon", true),
+        sl("peek_icon_dp", LAYOUT, "Avatar size", 34f, 20f, 56f, 2f, " dp"),
+        sw("peek_badge", LAYOUT, "Show \"3 new\" / \"+2 more\" badge", true),
+        sw("peek_context_source", LAYOUT, "Show app and message information in the upper-left corner", true),
+        sw("peek_context_time", LAYOUT, "Show date and time in the upper-right corner", true),
+        ch("peek_corner_style", LAYOUT, "Left corner information", 1, listOf("App name", "App + notification type", "Notification type only")),
+        sl("peek_corner_text_size", LAYOUT, "Corner information text size", 9f, 8f, 12f, 0.5f, " sp"),
+        sw("peek_copy_code", POPUP, "Show a Copy button when a message contains a verification code", true),
+        sl("peek_code_clear_s", POPUP, "Clear a copied code from the clipboard after (0 = never)", 0f, 0f, 120f, 10f, " s"),
         sw("peek_reply", POPUP, "Show reply button and quick replies", false),
-        sl("peek_s", POPUP, "How long a pop-up stays", 4.5f, 1f, 15f, 0.5f, " s"),
-        sl("compact_peek_s", POPUP, "How long a small chip stays", 2.5f, 1f, 8f, 0.5f, " s"),
-        sl("queued_peek_s", POPUP, "Minimum time per pop-up when several wait", 2.2f, 1f, 6f, 0.2f, " s"),
+        sl("peek_s", TIMING, "Notification pop-up stays", 4.5f, 1f, 15f, 0.5f, " s"),
+        sl("compact_peek_s", TIMING, "Small chip stays", 2.5f, 1f, 8f, 0.5f, " s"),
+        sl("queued_peek_s", TIMING, "Minimum time per pop-up when several wait", 2.2f, 1f, 6f, 0.2f, " s"),
 
         // --- Live activities ---
         sw("show_downloads", LIVE, "Show download progress and time left", false),
+        sw("battery_full_alert", LIVE, "Show \"Battery charged\" when charging reaches 100%", true),
+        sl("low_battery_level", LIVE, "First low battery warning at", 20f, 15f, 40f, 5f, "%"),
 
         // --- Music player ---
         sw("media_cover", MUSIC, "Album cover as background (Android style)", false),
         sl("media_scrim", MUSIC, "Darkening over the cover", 100f, 0f, 100f, 5f, "%"),
         sw("media_thumb", MUSIC, "Also show the small cover square", false),
+        sw("media_bump", MUSIC, "Bouncy press animation on player buttons", true),
         sw("media_seek", MUSIC, "Show progress bar", true),
         sw("media_wave", MUSIC, "Show animated waveform", true),
         sl("media_grace", MUSIC, "Keep paused music on the island for", 2f, 0f, 30f, 1f, " min"),
