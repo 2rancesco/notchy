@@ -158,10 +158,13 @@ class NotchyAccessibilityService : AccessibilityService(), IslandView.Host {
 
         if (plugged && status == BatteryManager.BATTERY_STATUS_FULL && !fullShownThisCharge) {
             fullShownThisCharge = true
-            IslandStore.showStatus(IslandContent.Status(IslandContent.Status.Kind.FULL, getString(R.string.battery_charged)))
+            if (Tweaks.b("battery_full_alert")) {
+                IslandStore.showStatus(IslandContent.Status(IslandContent.Status.Kind.FULL, getString(R.string.battery_charged)))
+            }
         }
         if (!plugged) {
-            val crossed = LOW_BATTERY_THRESHOLDS.firstOrNull { level <= it && previous > it }
+            val warnAt = listOf(10, Tweaks.f("low_battery_level").toInt().coerceAtLeast(11))
+            val crossed = warnAt.firstOrNull { level <= it && previous > it }
             if (crossed != null) {
                 val kind = if (crossed <= 10) IslandContent.Status.Kind.CRITICAL else IslandContent.Status.Kind.LOW
                 IslandStore.showStatus(IslandContent.Status(kind, getString(R.string.percent, level)))
@@ -655,7 +658,6 @@ class NotchyAccessibilityService : AccessibilityService(), IslandView.Host {
 
         /** Quick shot: seconds between the tap and the photo. */
         private const val QUICK_SHOT_SECONDS = 3
-        private val LOW_BATTERY_THRESHOLDS = listOf(10, 20)
 
         /** Marks drags that started from the shelf, so the island doesn't catch its own drag. */
         private val OWN_DRAG = Any()
