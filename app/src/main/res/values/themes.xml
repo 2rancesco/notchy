@@ -7,6 +7,21 @@
         <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:colorAccent">?attr/colorPrimary</item>
+        <item name="textAppearanceDisplayLarge">@style/TextAppearance.Notchy.DisplayLarge</item>
+        <item name="textAppearanceDisplayMedium">@style/TextAppearance.Notchy.DisplayMedium</item>
+        <item name="textAppearanceDisplaySmall">@style/TextAppearance.Notchy.DisplaySmall</item>
+        <item name="textAppearanceHeadlineLarge">@style/TextAppearance.Notchy.HeadlineLarge</item>
+        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.Notchy.HeadlineMedium</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.Notchy.HeadlineSmall</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.Notchy.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.Notchy.TitleMedium</item>
+        <item name="textAppearanceTitleSmall">@style/TextAppearance.Notchy.TitleSmall</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.Notchy.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.Notchy.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.Notchy.BodySmall</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.Notchy.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.Notchy.LabelMedium</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.Notchy.LabelSmall</item>
     </style>
 
     <!-- Launch theme: black with the fingertips icon, then the full artwork in MainActivity. -->

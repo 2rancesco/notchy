@@ -153,3 +153,7 @@ Add these two repository Actions secrets:
 
 The release workflow publishes the `latest` update only when both secrets are present. Without
 them, it creates a test artifact but deliberately does not replace the in-app update release.
+
+## Look and feel
+
+The settings screen follows Google's own app style: Material 3 Expressive, Material You dynamic colour, a large collapsing app bar, and grouped 28dp tonal containers. Text uses Google Sans Flex (Latin subset, weights 400-700), bundled under the SIL Open Font License 1.1 (`licenses/GoogleSansFlex-OFL.txt`). The island overlay itself keeps its own black, iOS-style look.

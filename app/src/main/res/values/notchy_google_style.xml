@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Google Sans Flex (SIL OFL 1.1, see licenses/GoogleSansFlex-OFL.txt), Latin subset, wght 400-700. -->
+    <style name="TextAppearance.Notchy.DisplayLarge" parent="TextAppearance.Material3.DisplayLarge">
+        <item name="android:fontFamily">@font/google_sans_flex_regular</item>
+        <item name="fontFamily">@font/google_sans_flex_regular</item>
+    </style>
+    <style name="TextAppearance.Notchy.DisplayMedium" parent="TextAppearance.Material3.DisplayMedium">
+        <item name="android:fontFamily">@font/google_sans_flex_regular</item>
+        <item name="fontFamily">@font/google_sans_flex_regular</item>
+    </style>
+    <style name="TextAppearance.Notchy.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall">
+        <item name="android:fontFamily">@font/google_sans_flex_regular</item>
+        <item name="fontFamily">@font/google_sans_flex_regular</item>
+    </style>
+    <style name="TextAppearance.Notchy.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="android:fontFamily">@font/google_sans_flex_regular</item>
+        <item name="fontFamily">@font/google_sans_flex_regular</item>
+    </style>
+    <style name="TextAppearance.Notchy.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="android:fontFamily">@font/google_sans_flex_regular</item>
+        <item name="fontFamily">@font/google_sans_flex_regular</item>
+    </style>
+    <style name="TextAppearance.Notchy.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="android:fontFamily">@font/google_sans_flex_regular</item>
+        <item name="fontFamily">@font/google_sans_flex_regular</item>
+    </style>
+    <style name="TextAppearance.Notchy.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+        <item name="fontFamily">@font/google_sans_flex_medium</item>
+    </style>
+    <style name="TextAppearance.Notchy.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+        <item name="fontFamily">@font/google_sans_flex_medium</item>
+    </style>
+    <style name="TextAppearance.Notchy.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
+        <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+        <item name="fontFamily">@font/google_sans_flex_medium</item>
+    </style>
+    <style name="TextAppearance.Notchy.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:fontFamily">@font/google_sans_flex_regular</item>
+        <item name="fontFamily">@font/google_sans_flex_regular</item>
+    </style>
+    <style name="TextAppearance.Notchy.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:fontFamily">@font/google_sans_flex_regular</item>
+        <item name="fontFamily">@font/google_sans_flex_regular</item>
+    </style>
+    <style name="TextAppearance.Notchy.BodySmall" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:fontFamily">@font/google_sans_flex_regular</item>
+        <item name="fontFamily">@font/google_sans_flex_regular</item>
+    </style>
+    <style name="TextAppearance.Notchy.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+        <item name="fontFamily">@font/google_sans_flex_medium</item>
+    </style>
+    <style name="TextAppearance.Notchy.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+        <item name="fontFamily">@font/google_sans_flex_medium</item>
+    </style>
+    <style name="TextAppearance.Notchy.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+        <item name="fontFamily">@font/google_sans_flex_medium</item>
+    </style>
+
+    <!-- Pixel-style grouped container: big 28dp corners, tonal fill, no outline or shadow. -->
+    <style name="ShapeAppearance.Notchy.Group" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">28dp</item>
+    </style>
+
+    <style name="Widget.Notchy.Card" parent="Widget.Material3.CardView.Filled">
+        <item name="cardBackgroundColor">@color/notchy_group_bg</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Notchy.Group</item>
+        <item name="cardElevation">0dp</item>
+    </style>
+</resources>

@@ -106,7 +106,7 @@ class MainActivity : AppCompatActivity() {
         val basePaddingBottom = binding.content.paddingBottom
         ViewCompat.setOnApplyWindowInsetsListener(binding.content) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.updatePadding(top = basePaddingTop + bars.top, bottom = basePaddingBottom + bars.bottom)
+            v.updatePadding(top = basePaddingTop, bottom = basePaddingBottom + bars.bottom)
             insets
         }
 
