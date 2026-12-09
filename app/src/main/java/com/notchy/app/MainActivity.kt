@@ -685,6 +685,7 @@ class MainActivity : AppCompatActivity() {
         val duration = 218_000L
         var position = 74_000L
         var playing = true
+        var preview: IslandContent.Media? = null
 
         session.setFlags(
             MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS,
@@ -714,6 +715,16 @@ class MainActivity : AppCompatActivity() {
                     )
                     .build(),
             )
+            preview?.let { current ->
+                val updated = current.copy(
+                    isPlaying = playing,
+                    positionMs = position,
+                    positionUpdatedAt = SystemClock.elapsedRealtime(),
+                    speed = if (playing) 1f else 0f,
+                )
+                preview = updated
+                IslandStore.updateTestMedia(updated)
+            }
         }
 
         session.setCallback(object : MediaSession.Callback() {
@@ -745,25 +756,24 @@ class MainActivity : AppCompatActivity() {
         updatePlayback()
         session.isActive = true
 
-        IslandStore.showTestMedia(
-            IslandContent.Media(
-                packageName = packageName,
-                title = getString(R.string.test_media_title),
-                artist = getString(R.string.test_media_artist),
-                art = artwork,
-                isPlaying = true,
-                durationMs = duration,
-                positionMs = position,
-                positionUpdatedAt = SystemClock.elapsedRealtime(),
-                speed = 1f,
-                canSkipNext = true,
-                canSkipPrevious = true,
-                canSeek = true,
-                controller = MediaController(this, session.sessionToken),
-                isTest = true,
-            ),
-            durationMs,
+        val mediaPreview = IslandContent.Media(
+            packageName = packageName,
+            title = getString(R.string.test_media_title),
+            artist = getString(R.string.test_media_artist),
+            art = artwork,
+            isPlaying = true,
+            durationMs = duration,
+            positionMs = position,
+            positionUpdatedAt = SystemClock.elapsedRealtime(),
+            speed = 1f,
+            canSkipNext = true,
+            canSkipPrevious = true,
+            canSeek = true,
+            controller = MediaController(this, session.sessionToken),
+            isTest = true,
         )
+        preview = mediaPreview
+        IslandStore.showTestMedia(mediaPreview, durationMs)
 
         val cleanup = Runnable {
             if (testMediaSession === session) {

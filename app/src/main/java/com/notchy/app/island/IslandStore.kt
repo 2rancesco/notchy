@@ -272,6 +272,13 @@ object IslandStore {
         publish()
     }
 
+    /** Updates the visible fake player after its local MediaSession receives a control action. */
+    fun updateTestMedia(content: IslandContent.Media) {
+        if (testMedia?.key != content.key) return
+        testMedia = content
+        publish()
+    }
+
     fun clearTestMedia() {
         handler.removeCallbacks(endTestMedia)
         if (testMedia == null) return
