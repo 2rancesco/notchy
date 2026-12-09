@@ -14,6 +14,7 @@ enum class TestScenario(val labelRes: Int, val captionRes: Int, val iconRes: Int
     MEDIA(R.string.test_scenario_media, R.string.test_caption_media, R.drawable.ic_t_music),
     NOTIFICATION(R.string.test_scenario_notification, R.string.test_caption_notification, R.drawable.ic_t_notification),
     MESSAGE(R.string.test_scenario_message, R.string.test_caption_message, R.drawable.ic_t_chat),
+    CALL(R.string.test_scenario_call, R.string.test_caption_call, R.drawable.ic_call),
     CHARGING(R.string.test_scenario_charging, R.string.test_caption_charging, R.drawable.ic_bolt),
     LIVE_ACTIVITY(R.string.test_scenario_live, R.string.test_caption_live, R.drawable.ic_t_navigation),
     RING(R.string.test_scenario_ring, R.string.test_caption_ring, R.drawable.ic_t_ring),

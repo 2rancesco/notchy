@@ -29,6 +29,8 @@ sealed interface IslandContent {
         val canSkipPrevious: Boolean,
         val canSeek: Boolean,
         val controller: MediaController,
+        /** Test media sessions preview the real controls without opening the source app. */
+        val isTest: Boolean = false,
     ) : IslandContent {
         override val key get() = "media:$packageName"
 
@@ -62,6 +64,9 @@ sealed interface IslandContent {
         /** At most two of the notification's own actions, e.g. Answer/Decline or Pause. */
         val actions: List<Action> = emptyList(),
         val isCall: Boolean = false,
+        val isIncomingCall: Boolean = false,
+        /** True for synthetic test activities; interactions must not launch their source app. */
+        val isTest: Boolean = false,
         /** False when [logo] is a full-colour icon that mustn't be tinted into a silhouette. */
         val logoTinted: Boolean = true,
         /**
@@ -96,6 +101,8 @@ sealed interface IslandContent {
         val reply: Reply? = null,
         /** Suggested quick replies: the app's own choices, or the system's smart replies. */
         val smartReplies: List<String> = emptyList(),
+        /** Test previews behave like a real notification but never launch the source app. */
+        val isTest: Boolean = false,
     ) : IslandContent {
         override val key get() = "peek:$notificationKey"
     }

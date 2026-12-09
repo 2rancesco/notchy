@@ -902,7 +902,8 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
             // Touching an alert keeps it open, as if the user had expanded it.
             if (expandedKey == null && alertKey != null && mode == Mode.EXPANDED) expandedKey = alertKey
             if (primary is IslandContent.Controls ||
-                mode == Mode.EXPANDED && (primary is IslandContent.Peek || primary is IslandContent.Media || primary is IslandContent.Ongoing)
+                mode == Mode.EXPANDED && (primary is IslandContent.Peek || primary is IslandContent.Media ||
+                    primary is IslandContent.Ongoing || primary is IslandContent.Device)
             ) {
                 IslandStore.extendTransient()
             }
@@ -932,13 +933,16 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     private fun onTap() {
         when (mode) {
             Mode.COMPACT -> when (val p = primary) {
-                is IslandContent.Charging, is IslandContent.Status, is IslandContent.Device, IslandContent.Preview ->
+                is IslandContent.Device -> expand(p.key)
+                is IslandContent.Charging, is IslandContent.Status, IslandContent.Preview ->
                     IslandStore.dismissTransient()
                 null -> Unit
                 else -> open(p)
             }
 
-            Mode.EXPANDED -> expandedContent()?.let(::open)
+            Mode.EXPANDED -> expandedContent()?.let { content ->
+                if (content is IslandContent.Device) collapse() else open(content)
+            }
             else -> Unit
         }
     }
@@ -1000,8 +1004,10 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
 
     private fun expand(key: String) {
         expandedKey = key
-        // A peek being looked at (e.g. to reply) shouldn't time out underneath the user.
-        if (primary is IslandContent.Peek) IslandStore.extendTransient()
+        // Keep notification, device and test live-activity cards present while the user interacts.
+        if (primary is IslandContent.Peek || primary is IslandContent.Device || primary is IslandContent.Ongoing) {
+            IslandStore.extendTransient()
+        }
         scheduleAutoCollapse()
         refresh()
     }

@@ -77,7 +77,8 @@ class NotchyNotificationListener : NotificationListenerService() {
                 ranking.matchesInterruptionFilter() && !ranking.isSuspended))
         val systemPopsUp = systemShowsPopUp(ranking?.importance)
 
-        if (sbn.isOngoing) {
+        val callNotification = isCallNotification(n)
+        if (sbn.isOngoing || callNotification) {
             val live = toOngoing(sbn)
             if (live == null) {
                 IslandStore.removeOngoing(sbn.key)
@@ -185,22 +186,31 @@ class NotchyNotificationListener : NotificationListenerService() {
             indeterminate = live.indeterminate
         }
         val chronometer = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
-        val liveCategory = n.category in LIVE_CATEGORIES
+        val isCall = isCallNotification(n)
+        val liveCategory = n.category in LIVE_CATEGORIES || isCall
         val criticalText = criticalTextOf(n)
         // Downloads (progress bar, time left) are not shown on the island unless turned on in
         // Customize. Timers, navigation, calls and Live Updates are unaffected.
-        val isDownload = (progressMax > 0 || indeterminate || n.category == Notification.CATEGORY_PROGRESS) &&
+        val isDownload = !isCall && (progressMax > 0 || indeterminate || n.category == Notification.CATEGORY_PROGRESS) &&
             !chronometer && !isLiveUpdate(n) &&
             n.category != Notification.CATEGORY_CALL && n.category != Notification.CATEGORY_NAVIGATION
         if (isDownload && !Tweaks.b("show_downloads")) return null
         // Plain foreground-service notifications (VPNs, "running in background") don't count;
         // Android 16 Live Updates always do.
-        if (progressMax <= 0 && !indeterminate && !chronometer && !liveCategory &&
+        if (!isCall && progressMax <= 0 && !indeterminate && !chronometer && !liveCategory &&
             criticalText == null && !isLiveUpdate(n)
         ) return null
 
-        val title = extras.text(Notification.EXTRA_TITLE).ifBlank { appLabel(sbn.packageName) }
-        val text = extras.text(Notification.EXTRA_TEXT)
+        val incomingCall = isCall && n.actions.orEmpty().any { action ->
+            action.semanticAction == Notification.Action.SEMANTIC_ACTION_ANSWER ||
+                action.title?.toString()?.contains(Regex("answer|accept", RegexOption.IGNORE_CASE)) == true
+        }
+        val title = extras.text(Notification.EXTRA_TITLE).ifBlank {
+            if (isCall) getString(if (incomingCall) R.string.call_incoming else R.string.call_active) else appLabel(sbn.packageName)
+        }
+        val text = extras.text(Notification.EXTRA_TEXT).ifBlank {
+            if (isCall) getString(if (incomingCall) R.string.call_incoming else R.string.call_active) else ""
+        }
         // Turn-by-turn navigation (Google Maps and others): the large icon is the next
         // maneuver's arrow, and the distance to it is in the title or text.
         val navigating = n.category == Notification.CATEGORY_NAVIGATION
@@ -230,10 +240,11 @@ class NotchyNotificationListener : NotificationListenerService() {
             chronometerBase = if (chronometer) n.`when` else null,
             countDown = extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN),
             accentColor = n.color,
-            contentIntent = n.contentIntent,
-            actions = actionsOf(n),
-            isCall = n.category == Notification.CATEGORY_CALL,
-            criticalText = criticalText ?: distance?.replace(Regex("""\s+"""), " "),
+            contentIntent = n.contentIntent ?: n.fullScreenIntent,
+            actions = actionsOf(n, isCall),
+            isCall = isCall,
+            isIncomingCall = incomingCall,
+            criticalText = if (isCall) getString(R.string.call_short_label) else criticalText ?: distance?.replace(Regex("""\s+"""), " "),
         )
     }
 
@@ -306,11 +317,33 @@ class NotchyNotificationListener : NotificationListenerService() {
      * Apple: keep interactivity to simple, essential actions, ideally one or two. Actions that
      * need typed input (inline reply) don't fit the island and are left out.
      */
-    private fun actionsOf(n: Notification): List<IslandContent.Action> =
-        n.actions.orEmpty()
-            .filter { it.actionIntent != null && !it.title.isNullOrBlank() && it.remoteInputs.isNullOrEmpty() }
-            .take(MAX_ACTIONS)
+    private fun actionsOf(n: Notification, isCall: Boolean = false): List<IslandContent.Action> {
+        val actions = n.actions.orEmpty().filter {
+            it.actionIntent != null && !it.title.isNullOrBlank() && it.remoteInputs.isNullOrEmpty()
+        }
+        if (!isCall) {
+            return actions.take(MAX_ACTIONS).map { IslandContent.Action(it.title.toString(), it.actionIntent) }
+        }
+
+        val decline = actions.firstOrNull { it.semanticAction == Notification.Action.SEMANTIC_ACTION_DECLINE }
+            ?: actions.firstOrNull { it.title.toString().contains(Regex("decline|reject", RegexOption.IGNORE_CASE)) }
+        val answer = actions.firstOrNull { it.semanticAction == Notification.Action.SEMANTIC_ACTION_ANSWER }
+            ?: actions.firstOrNull { it.title.toString().contains(Regex("answer|accept", RegexOption.IGNORE_CASE)) }
+        val selected = if (answer != null) {
+            listOfNotNull(decline, answer)
+        } else {
+            // An active call generally exposes one end-call action.
+            listOfNotNull(actions.firstOrNull { it !== decline } ?: actions.firstOrNull())
+        }
+        return selected.distinct().take(MAX_ACTIONS)
             .map { IslandContent.Action(it.title.toString(), it.actionIntent) }
+    }
+
+    private fun isCallNotification(n: Notification): Boolean {
+        val template = n.extras.getString(Notification.EXTRA_TEMPLATE).orEmpty()
+        return n.category == Notification.CATEGORY_CALL ||
+            template == "android.app.Notification\$CallStyle"
+    }
 
     private fun appIcon(sbn: StatusBarNotification): Drawable? = iconCache.getOrPut(sbn.packageName) {
         try {

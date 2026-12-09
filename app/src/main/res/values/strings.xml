@@ -75,7 +75,7 @@
     <string name="test_text">Your island is working. Tap me or swipe up.</string>
     <string name="test_message">Test message</string>
     <string name="music_settings_title">Music player</string>
-    <string name="music_settings_desc">Album artwork, progress, waveform and paused playback settings.</string>
+    <string name="music_settings_desc">A few focused controls for the expanded player.</string>
     <string name="home_backup_title">Settings backup</string>
     <string name="home_backup_desc">Save your custom settings to a JSON file, import them later, or reset them to the defaults.</string>
     <string name="home_save_settings">Save settings</string>
@@ -111,6 +111,13 @@
     <string name="test_media_title">Midnight City</string>
     <string name="test_media_artist">M83</string>
     <string name="test_media_album">Hurry Up and Were Dreaming</string>
+    <string name="test_reply_sent">Reply sent: %1$s</string>
+    <string name="test_call_answered">Test call answered</string>
+    <string name="test_call_declined">Test call declined</string>
+    <string name="device_connected_subtitle">Connected and ready for audio</string>
+    <string name="call_incoming">Incoming call</string>
+    <string name="call_active">Call in progress</string>
+    <string name="call_short_label">CALL</string>
 
     <string name="testing_title">Testing</string>
     <string name="testing_description">Preview island events without waiting for real notifications or system changes. Test previews temporarily bypass the related display switches.</string>
@@ -124,6 +131,9 @@
 
     <string name="test_scenario_media">Music &amp; media</string>
     <string name="test_scenario_notification">Notification peek</string>
+    <string name="test_scenario_call">Incoming call</string>
+    <string name="test_caption_call">Caller details with answer and decline actions</string>
+    <string name="test_call_incoming">Incoming call · Tap Answer or Decline</string>
     <string name="test_scenario_message">Message preview</string>
     <string name="test_scenario_charging">Charging</string>
     <string name="test_scenario_live">Live activity</string>

@@ -398,7 +398,7 @@ object IslandStore {
         handler.postDelayed(endTransient, durationMs)
     }
 
-    private val TEST_INTERACTION_MS = 12_000L
+    private val TEST_INTERACTION_MS = 30_000L
 
     private fun IslandContent.Peek.duration() = if (compact) COMPACT_PEEK_MS else PEEK_MS
 

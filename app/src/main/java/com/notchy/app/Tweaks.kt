@@ -102,14 +102,9 @@ object Tweaks {
         sl("low_battery_level", LIVE, "First low battery warning at", 20f, 15f, 40f, 5f, "%"),
 
         // --- Music player ---
-        sw("media_moto", MUSIC, "Motorola style player (Android 15 media card)", true),
-        sw("media_cover", MUSIC, "Album cover as background (Android style)", false),
-        sl("media_scrim", MUSIC, "Darkening over the cover", 100f, 0f, 100f, 5f, "%"),
-        sw("media_thumb", MUSIC, "Also show the small cover square", false),
-        sw("media_bump", MUSIC, "Bouncy press animation on player buttons", true),
-        sw("media_seek", MUSIC, "Show progress bar", true),
-        sw("media_wave", MUSIC, "Show animated waveform", true),
-        sl("media_grace", MUSIC, "Keep paused music on the island for", 2f, 0f, 30f, 1f, " min"),
+        sw("media_artwork", MUSIC, "Show album artwork", true),
+        sw("media_progress", MUSIC, "Show playback progress and track time", true),
+        sl("media_grace", MUSIC, "Keep paused music visible for", 2f, 0f, 10f, 1f, " min"),
 
         // --- Quick controls ---
         sw("ctl_torch", CONTROLS, "Flashlight button", true),
@@ -131,6 +126,8 @@ object Tweaks {
         sl("anim_speed", ANIM, "Island movement speed", 100f, 40f, 250f, 10f, "%"),
         sl("anim_bounce", ANIM, "Island expansion bounciness", 0.82f, 0.2f, 1f, 0.02f),
         sw("animate_ringer", ANIM, "Animate the ringer bell", true),
+        sw("animate_vibrate", ANIM, "Animate vibrate mode", true),
+        sw("animate_silent", ANIM, "Animate silent mode", true),
         sw("animate_unlock", ANIM, "Animate the unlock icon", true),
         sl("status_anim_speed", ANIM, "Ringer and unlock animation speed", 100f, 50f, 200f, 10f, "%"),
         sw("haptics", ANIM, "Vibration feedback on the island", true),

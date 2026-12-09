@@ -621,7 +621,10 @@ class NotchyAccessibilityService : AccessibilityService(), IslandView.Host {
             is IslandContent.Peek -> content.contentIntent?.let(::send) == true
             else -> false
         }
-        if (!opened) content.packageName?.let(::launchApp)
+        val isSynthetic = (content is IslandContent.Peek && content.isTest) ||
+            (content is IslandContent.Ongoing && content.isTest) ||
+            (content is IslandContent.Media && content.isTest)
+        if (!opened && !isSynthetic) content.packageName?.let(::launchApp)
     }
 
     override fun onAction(intent: PendingIntent) {

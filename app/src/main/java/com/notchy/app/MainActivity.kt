@@ -1,6 +1,8 @@
 package com.notchy.app
 
 import android.Manifest
+import android.app.PendingIntent
+import android.app.RemoteInput
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
@@ -107,14 +109,9 @@ class MainActivity : AppCompatActivity() {
         binding.pageIsland.visibility = if (itemId == R.id.tabIsland) View.VISIBLE else View.GONE
         binding.pageTest.visibility = if (itemId == R.id.tabTest) View.VISIBLE else View.GONE
         binding.pageAdvanced.visibility = if (itemId == R.id.tabAdvanced) View.VISIBLE else View.GONE
-        binding.toolbar.title = getString(
-            when (itemId) {
-                R.id.tabIsland -> R.string.tab_island
-                R.id.tabTest -> R.string.tab_test
-                R.id.tabAdvanced -> R.string.tab_advanced
-                else -> R.string.app_name
-            },
-        )
+        // Keep the toolbar title empty: the page heading lives in the scrollable content
+        // and must disappear with the rest of the page, never reappear as a sticky section label.
+        binding.toolbar.title = ""
         binding.scroll.scrollTo(0, 0)
         binding.appBar.setExpanded(true, false)
         if (itemId != R.id.tabTest) stopTestSequence()
@@ -481,7 +478,7 @@ class MainActivity : AppCompatActivity() {
         const val WHATSAPP_PACKAGE = "com.whatsapp"
         const val STATE_TAB = "selected_tab"
         const val WHATSAPP_GREEN = 0xFF25D366.toInt()
-        const val TEST_ITEM_MS = 12_000L
+        const val TEST_ITEM_MS = 30_000L
         const val DEMO_ITEM_MS = 3_800L
         const val DEMO_STEP_MS = 4_100L
     }
@@ -517,10 +514,22 @@ class MainActivity : AppCompatActivity() {
                     title = getString(R.string.test_notification_title),
                     text = getString(R.string.test_notification_text),
                     contentIntent = null,
+                    isTest = true,
                 ),
             )
             TestScenario.MESSAGE -> {
                 val title = getString(R.string.test_message_title)
+                val replyIntent = Intent(this, TestInteractionReceiver::class.java)
+                    .setAction(TestInteractionReceiver.ACTION_REPLY)
+                val replyPendingIntent = PendingIntent.getBroadcast(
+                    this,
+                    suffix.toInt(),
+                    replyIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                )
+                val remoteInput = RemoteInput.Builder(TestInteractionReceiver.REPLY_KEY)
+                    .setLabel(getString(R.string.reply_hint))
+                    .build()
                 show(
                     IslandContent.Peek(
                         notificationKey = "notchy-test-message-$suffix",
@@ -530,7 +539,52 @@ class MainActivity : AppCompatActivity() {
                         text = getString(R.string.test_message_text),
                         contentIntent = null,
                         accentColor = WHATSAPP_GREEN,
+                        reply = IslandContent.Reply(
+                            label = getString(R.string.reply),
+                            intent = replyPendingIntent,
+                            remoteInput = remoteInput,
+                        ),
+                        smartReplies = listOf("On my way!", "Sure!", "Thanks"),
+                        isTest = true,
                     ),
+                )
+            }
+            TestScenario.CALL -> {
+                val declineIntent = PendingIntent.getBroadcast(
+                    this,
+                    suffix.toInt() + 1,
+                    Intent(this, TestInteractionReceiver::class.java).setAction(TestInteractionReceiver.ACTION_CALL_DECLINE),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                val answerIntent = PendingIntent.getBroadcast(
+                    this,
+                    suffix.toInt() + 2,
+                    Intent(this, TestInteractionReceiver::class.java).setAction(TestInteractionReceiver.ACTION_CALL_ANSWER),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                show(
+                    IslandContent.Ongoing(
+                        notificationKey = "notchy-test-call-$suffix",
+                        packageName = packageName,
+                        logo = getDrawable(R.drawable.ic_call),
+                        title = "Alex Morgan",
+                        text = getString(R.string.test_call_incoming),
+                        progress = 0,
+                        progressMax = 0,
+                        indeterminate = false,
+                        chronometerBase = null,
+                        countDown = false,
+                        accentColor = 0xFF30D158.toInt(),
+                        contentIntent = null,
+                        actions = listOf(
+                            IslandContent.Action("Decline", declineIntent),
+                            IslandContent.Action("Answer", answerIntent),
+                        ),
+                        isCall = true,
+                        isIncomingCall = true,
+                        isTest = true,
+                    ),
+                    expanded = true,
                 )
             }
             TestScenario.CHARGING -> show(IslandContent.Charging(87))
@@ -549,6 +603,7 @@ class MainActivity : AppCompatActivity() {
                     accentColor = 0xFF0A84FF.toInt(),
                     contentIntent = null,
                     criticalText = "67%",
+                    isTest = true,
                 ),
                 expanded = true,
             )
@@ -705,6 +760,7 @@ class MainActivity : AppCompatActivity() {
                 canSkipPrevious = true,
                 canSeek = true,
                 controller = MediaController(this, session.sessionToken),
+                isTest = true,
             ),
             durationMs,
         )

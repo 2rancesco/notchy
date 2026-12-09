@@ -70,8 +70,6 @@ class HomeSettingsBuilder(
 
     /** Options that only matter when another switch is on; they dim while it is off. */
     private val dependencies = mapOf(
-        "media_scrim" to "media_cover",
-        "media_thumb" to "media_cover",
         "peek_icon_dp" to "peek_avatar",
         "peek_corner_style" to "peek_context_source",
     )

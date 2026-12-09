@@ -118,9 +118,21 @@ class IslandRenderer(
     private val ongoing by lazy { OngoingCard(inflater.inflate(R.layout.island_expanded_ongoing, null)) }
     private val peek by lazy { PeekCard(inflater.inflate(R.layout.island_peek, null)) }
     private val controls by lazy { ControlsCard(inflater.inflate(R.layout.island_controls, null)) }
+    private val device by lazy { DeviceCard(inflater.inflate(R.layout.island_expanded_device, null)) }
+
+    private val deviceBadge = FrameLayout(context).apply {
+        background = oval(0xFF234A83.toInt())
+        addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_headphones)
+            imageTintList = ColorStateList.valueOf(Color.WHITE)
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, FrameLayout.LayoutParams(MATCH, MATCH))
+    }
+    private val deviceBattery = boldText()
 
     fun canExpand(content: IslandContent?) = content is IslandContent.Media || content is IslandContent.Ongoing ||
-        content is IslandContent.Peek || content is IslandContent.Controls
+        content is IslandContent.Peek || content is IslandContent.Controls || content is IslandContent.Device
 
     /** True while the user is typing a reply in the peek card. */
     val isComposing get() = peekLoaded && peek.composing
@@ -138,6 +150,7 @@ class IslandRenderer(
         is IslandContent.Peek -> readableAccent(content.accentColor)
         is IslandContent.Charging -> CHARGING_GREEN
         is IslandContent.Status -> statusStyle(content.kind).second
+        is IslandContent.Device -> 0xFF64B5F6.toInt()
         else -> Color.WHITE
     }
 
@@ -169,19 +182,38 @@ class IslandRenderer(
 
         return when (content) {
             is IslandContent.Media -> {
-                compactArt.setImageBitmap(content.art)
                 compactWave.color = accentFor(content.art)
                 compactWave.playing = content.isPlaying
-                Compact(
-                    compactArt.sized(icon, icon, LEADING),
-                    compactWave.sized((icon * 0.9f).toInt(), (icon * 0.75f).toInt(), TRAILING),
-                )
+                if (Tweaks.b("media_artwork") && content.art != null) {
+                    compactArt.setImageBitmap(content.art)
+                    Compact(
+                        compactArt.sized(icon, icon, LEADING),
+                        compactWave.sized((icon * 0.9f).toInt(), (icon * 0.75f).toInt(), TRAILING),
+                    )
+                } else {
+                    compactLogo.setImageResource(R.drawable.ic_t_music)
+                    compactLogo.imageTintList = ColorStateList.valueOf(Color.WHITE)
+                    Compact(
+                        compactLogo.sized(icon, icon, LEADING),
+                        compactWave.sized((icon * 0.9f).toInt(), (icon * 0.75f).toInt(), TRAILING),
+                    )
+                }
             }
 
             is IslandContent.Ongoing -> {
                 val accent = readableAccent(content.accentColor)
-                compactLogo.showLogo(content.logo, accent, content.logoTinted)
+                if (content.isCall) {
+                    compactLogo.setImageResource(R.drawable.ic_call)
+                    compactLogo.imageTintList = ColorStateList.valueOf(if (content.isIncomingCall) CALL_GREEN else Color.WHITE)
+                } else {
+                    compactLogo.showLogo(content.logo, accent, content.logoTinted)
+                }
                 val trailing = when {
+                    content.isCall -> {
+                        compactText.setFittableText(if (content.isIncomingCall) "CALL" else "IN CALL")
+                        compactText.setTextColor(if (content.isIncomingCall) CALL_GREEN else Color.WHITE)
+                        compactText.sized(WRAP, WRAP, TRAILING)
+                    }
                     content.chronometerBase != null -> {
                         compactChrono.bindTimer(content)
                         compactChrono.setTextColor(accent)
@@ -224,9 +256,20 @@ class IslandRenderer(
                 } else {
                     statusIcon.setImageResource(iconRes)
                 }
-                if (content.kind == IslandContent.Status.Kind.RING && Tweaks.b("animate_ringer") && !ringerAnimated) {
-                    ringerAnimated = true
-                    statusIcon.post(::playRinger)
+                when (content.kind) {
+                    IslandContent.Status.Kind.RING -> if (Tweaks.b("animate_ringer") && !ringerAnimated) {
+                        ringerAnimated = true
+                        statusIcon.post(::playRinger)
+                    }
+                    IslandContent.Status.Kind.VIBRATE -> if (Tweaks.b("animate_vibrate") && !ringerAnimated) {
+                        ringerAnimated = true
+                        statusIcon.post(::playVibrate)
+                    }
+                    IslandContent.Status.Kind.SILENT -> if (Tweaks.b("animate_silent") && !ringerAnimated) {
+                        ringerAnimated = true
+                        statusIcon.post(::playSilent)
+                    }
+                    else -> Unit
                 }
                 statusText.setFittableText(content.text)
                 statusText.setTextColor(color)
@@ -237,16 +280,11 @@ class IslandRenderer(
             }
 
             is IslandContent.Device -> {
-                compactLogo.setImageResource(R.drawable.ic_headphones)
-                compactLogo.imageTintList = ColorStateList.valueOf(Color.WHITE)
-                val battery = content.battery
-                if (battery != null) {
-                    compactText.setFittableText(context.getString(R.string.percent, battery))
-                    compactText.setTextColor(if (battery > 20) CHARGING_GREEN else LOW_ORANGE)
-                }
+                deviceBattery.setFittableText(content.battery?.let { context.getString(R.string.percent, it) } ?: "BT")
+                deviceBattery.setTextColor(if ((content.battery ?: 100) > 20) 0xFF8FC7FF.toInt() else LOW_ORANGE)
                 Compact(
-                    compactLogo.sized(icon, icon, LEADING),
-                    compactText.takeIf { battery != null }?.sized(WRAP, WRAP, TRAILING),
+                    deviceBadge.sized(icon, icon, LEADING),
+                    deviceBattery.sized(WRAP, WRAP, TRAILING),
                 )
             }
 
@@ -318,13 +356,24 @@ class IslandRenderer(
         minimalChrono.setTextSize(TypedValue.COMPLEX_UNIT_PX, g.compactHeight * 0.4f)
         return when (content) {
             is IslandContent.Media -> {
-                minimalArt.setImageBitmap(content.art)
-                minimalArt.sized(icon, icon, Gravity.CENTER)
+                if (Tweaks.b("media_artwork") && content.art != null) {
+                    minimalArt.setImageBitmap(content.art)
+                    minimalArt.sized(icon, icon, Gravity.CENTER)
+                } else {
+                    minimalLogo.setImageResource(R.drawable.ic_t_music)
+                    minimalLogo.imageTintList = ColorStateList.valueOf(Color.WHITE)
+                    minimalLogo.sized(icon, icon, Gravity.CENTER)
+                }
             }
 
             is IslandContent.Ongoing -> {
                 val accent = readableAccent(content.accentColor)
                 when {
+                    content.isCall -> {
+                        minimalLogo.setImageResource(R.drawable.ic_call)
+                        minimalLogo.imageTintList = ColorStateList.valueOf(if (content.isIncomingCall) CALL_GREEN else Color.WHITE)
+                        minimalLogo.sized(icon, icon, Gravity.CENTER)
+                    }
                     content.chronometerBase != null -> {
                         minimalChrono.bindTimer(content)
                         minimalChrono.setTextColor(accent)
@@ -350,6 +399,8 @@ class IslandRenderer(
                     }
                 }
             }
+
+            is IslandContent.Device -> deviceBadge.sized(icon, icon, Gravity.CENTER)
 
             else -> null
         }
@@ -394,6 +445,7 @@ class IslandRenderer(
         }
 
         is IslandContent.Controls -> controls.bind(content, g)
+        is IslandContent.Device -> device.bind(content, g)
         else -> null
     }
 
@@ -419,22 +471,7 @@ class IslandRenderer(
     private fun concentricRadius(g: NotchGeometry) = g.expandedCornerRadius - g.expandedMargin
 
     private inner class MediaCard(val root: View) {
-        // Android-style player: the album cover fills the whole card, under a dark scrim so the
-        // text and buttons stay readable. [frame] holds cover, scrim and the controls, and
-        // bleeds out over the island's inner margin so the cover reaches the pill's edges.
         private val frame = FrameLayout(context)
-        private val cover = object : ImageView(context) {
-            // Size from the layout only: a big bitmap must not stretch the card.
-            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                setMeasuredDimension(View.getDefaultSize(0, widthMeasureSpec), View.getDefaultSize(0, heightMeasureSpec))
-            }
-        }.apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-        private val scrim = View(context).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.argb(200, 0, 0, 0), Color.argb(130, 0, 0, 0), Color.argb(80, 0, 0, 0)),
-            )
-        }
         private val art: ImageView = root.findViewById(R.id.art)
         private val textColumn: View = root.findViewById(R.id.textColumn)
         private val title: TextView = root.findViewById(R.id.title)
@@ -448,9 +485,6 @@ class IslandRenderer(
         private val previous: ImageButton = root.findViewById(R.id.previous)
         private val next: ImageButton = root.findViewById(R.id.next)
         private val wave = WaveformView(context)
-        private val flatTrack = seek.progressDrawable
-        private val wavyTrack = WavyProgressDrawable(density)
-        private val darkScrim = scrim.background
         private var bound: IslandContent.Media? = null
         private var dragging = false
 
@@ -462,199 +496,99 @@ class IslandRenderer(
         }
 
         init {
-            // The cover is the background now, so the small square thumbnail goes away.
-            art.visibility = View.GONE
             frame.layoutParams = FrameLayout.LayoutParams(MATCH, WRAP)
-            frame.addView(cover, FrameLayout.LayoutParams(MATCH, MATCH))
-            frame.addView(scrim, FrameLayout.LayoutParams(MATCH, MATCH))
+            frame.clipToOutline = true
+            frame.outlineProvider = roundedOutline(dp(22).toFloat())
             frame.addView(root, FrameLayout.LayoutParams(MATCH, WRAP))
-            art.clipToOutline = true
             waveformSlot.addView(wave)
+            playPause.setBackgroundResource(R.drawable.island_button_bg)
+            playPause.imageTintList = ColorStateList.valueOf(Color.WHITE)
             playPause.setOnClickListener {
                 val m = bound ?: return@setOnClickListener
-                val controls = m.controller.transportControls
-                if (m.isPlaying) controls.pause() else controls.play()
-                // Flip the icon right away; the session callback confirms a moment later.
-                playPause.setImageResource(if (m.isPlaying) R.drawable.ic_play else R.drawable.ic_pause)
+                if (m.isPlaying) m.controller.transportControls.pause()
+                else m.controller.transportControls.play()
+                pressBounce(playPause)
             }
-            playPause.setOnTouchListener { v, e -> pressScale(v, e); false }
             previous.setOnClickListener {
-                bump(it, -1f)
                 bound?.controller?.transportControls?.skipToPrevious()
+                pressBounce(previous)
             }
             next.setOnClickListener {
-                bump(it, 1f)
                 bound?.controller?.transportControls?.skipToNext()
+                pressBounce(next)
             }
-
             seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-                    if (fromUser) showTimes(progress * 1000L, bound?.durationMs ?: 0)
+                    if (fromUser) showTimes(progress * 1000L, bound?.durationMs ?: 0L)
                 }
-
-                override fun onStartTrackingTouch(bar: SeekBar) {
-                    dragging = true
-                }
-
+                override fun onStartTrackingTouch(bar: SeekBar) { dragging = true }
                 override fun onStopTrackingTouch(bar: SeekBar) {
                     dragging = false
                     bound?.controller?.transportControls?.seekTo(bar.progress * 1000L)
                 }
             })
             root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) {
-                    wavyTrack.setPlaying(Tweaks.b("media_moto") && bound?.isPlaying == true)
-                    restartTicker()
-                }
-
-                override fun onViewDetachedFromWindow(v: View) {
-                    wavyTrack.setPlaying(false)
-                    root.removeCallbacks(ticker)
-                }
+                override fun onViewAttachedToWindow(v: View) { restartTicker() }
+                override fun onViewDetachedFromWindow(v: View) { root.removeCallbacks(ticker) }
             })
         }
 
         fun bind(m: IslandContent.Media, g: NotchGeometry): View {
             val previousBound = bound
-            val sameSource = previousBound?.key == m.key
+            val trackChanged = previousBound?.key == m.key &&
+                (previousBound.title != m.title || previousBound.artist != m.artist)
             bound = m
 
-            art.outlineProvider = roundedOutline(
-                if (iosLayout()) concentricRadius(g).coerceAtMost(dp(14).toFloat()) else concentricRadius(g),
-            )
-            // The island pads its content by its margin (plus the camera space in the iOS look);
-            // the frame cancels that out so the cover reaches the edges, and the controls get
-            // the same padding back inside it.
             val pad = g.expandedMargin.toInt()
             val top = pad + expandedTopInset(g)
             (frame.layoutParams as FrameLayout.LayoutParams).setMargins(-pad, -top, -pad, -pad)
             (root.layoutParams as FrameLayout.LayoutParams).setMargins(pad, top, pad, pad)
             textColumn.setPadding(0, cameraClearance(g), 0, 0)
             waveformSlot.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                topMargin = besideCamera(g, dp(20))
+                topMargin = besideCamera(g, dp(18))
             }
 
-            val moto = Tweaks.b("media_moto")
-            val coverOn = moto || Tweaks.b("media_cover")
-            val motoColor = motoBackground(m.art)
-            applyPlayerStyle(moto, motoColor)
+            val accent = accentFor(m.art)
+            val tone = ColorUtils.blendARGB(Color.BLACK, accent, 0.24f)
+            frame.background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(ColorUtils.blendARGB(tone, Color.WHITE, 0.08f), tone, 0xFF08090D.toInt()),
+            ).apply { cornerRadius = dp(22).toFloat() }
 
-            val trackChanged = sameSource && (previousBound?.title != m.title || previousBound.artist != m.artist)
             val showTrack = {
                 title.text = m.title
                 artist.text = m.artist
                 art.setImageBitmap(m.art)
-                cover.setImageBitmap(m.art)
-                scrim.visibility = if (m.art != null && coverOn) View.VISIBLE else View.GONE
+                art.visibility = if (Tweaks.b("media_artwork") && m.art != null) View.VISIBLE else View.GONE
             }
-            // Apple: animate content updates (content-replace) rather than swapping abruptly.
-            if (trackChanged && root.isShown) {
-                textColumn.replaceContent(showTrack)
-                art.replaceContent {}
-            } else {
-                showTrack()
-            }
+            if (trackChanged && root.isShown) textColumn.replaceContent(showTrack) else showTrack()
 
-            wave.color = accentFor(m.art)
+            wave.color = accent
             wave.playing = m.isPlaying
+            waveformSlot.visibility = if (m.isPlaying) View.VISIBLE else View.INVISIBLE
             playPause.setImageResource(if (m.isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
             next.isEnabled = m.canSkipNext
-            next.alpha = if (m.canSkipNext) 1f else 0.35f
+            next.alpha = if (m.canSkipNext) 1f else 0.4f
             previous.isEnabled = m.canSkipPrevious
-            previous.alpha = if (m.canSkipPrevious) 1f else 0.35f
-            seekRow.visibility = when {
-                m.durationMs > 0 -> View.VISIBLE
-                // Between tracks the duration is briefly unknown; keep the row's space so the
-                // card doesn't change height.
-                sameSource && seekRow.visibility != View.GONE -> View.INVISIBLE
-                else -> View.GONE
-            }
+            previous.alpha = if (m.canSkipPrevious) 1f else 0.4f
+
+            seekRow.visibility = if (Tweaks.b("media_progress") && m.durationMs > 0) View.VISIBLE else View.GONE
             seek.isEnabled = m.canSeek
-            seek.max = (m.durationMs / 1000).toInt()
+            seek.max = (m.durationMs / 1000L).toInt().coerceAtLeast(1)
             updatePosition()
             restartTicker()
-            cover.visibility = if (coverOn) View.VISIBLE else View.GONE
-            scrim.visibility = if (coverOn && m.art != null) View.VISIBLE else View.GONE
-            scrim.alpha = if (moto) 1f else (Tweaks.f("media_scrim") / 100f).coerceIn(0f, 1f)
-            art.visibility = if (!coverOn || (Tweaks.b("media_thumb") && !moto)) View.VISIBLE else View.GONE
-            wavyTrack.setPlaying(moto && m.isPlaying)
-            if (!Tweaks.b("media_seek")) seekRow.visibility = View.GONE
-            waveformSlot.visibility = if (Tweaks.b("media_wave")) View.VISIBLE else View.GONE
             return frame
         }
 
-        /**
-         * Motorola / Android 15 media card: a tone of the cover colour fills the card, the cover
-         * fades in from the right, the seek bar is a wave and play/pause is a white pill.
-         */
-        private fun applyPlayerStyle(moto: Boolean, tone: Int) {
-            frame.setBackgroundColor(if (moto) tone else Color.TRANSPARENT)
-            if (moto) {
-                scrim.background = GradientDrawable(
-                    GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(tone, tone, ColorUtils.setAlphaComponent(tone, 70)),
-                ).apply { setColors(intArrayOf(tone, tone, ColorUtils.setAlphaComponent(tone, 70)), floatArrayOf(0f, 0.38f, 1f)) }
-                seek.progressDrawable = wavyTrack
-                playPause.setBackgroundResource(0)
-                playPause.background = GradientDrawable().apply {
-                    setColor(Color.WHITE)
-                    cornerRadius = dp(24).toFloat()
-                }
-                playPause.imageTintList = ColorStateList.valueOf(tone)
-                playPause.setPadding(dp(14), dp(10), dp(14), dp(10))
-                playPause.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                    width = dp(80)
-                    height = dp(48)
-                    marginStart = dp(18)
-                    marginEnd = dp(18)
-                }
-            } else {
-                scrim.background = darkScrim
-                seek.progressDrawable = flatTrack
-                playPause.setBackgroundResource(R.drawable.island_button_bg)
-                playPause.imageTintList = ColorStateList.valueOf(Color.WHITE)
-                playPause.setPadding(dp(12), dp(12), dp(12), dp(12))
-                playPause.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                    width = dp(60)
-                    height = dp(60)
-                    marginStart = dp(28)
-                    marginEnd = dp(28)
-                }
-            }
-        }
-
-        /** A dark tone of the album art's average colour, like the system media card's background. */
-        private fun motoBackground(art: Bitmap?): Int {
-            if (art == null || art.isRecycled) return DEFAULT_PLAYER_TONE
-            val average = runCatching {
-                val readable = if (art.config == Bitmap.Config.HARDWARE) art.copy(Bitmap.Config.ARGB_8888, false) else art
-                readable.scale(1, 1).getPixel(0, 0)
-            }.getOrDefault(DEFAULT_PLAYER_TONE)
-            val hsl = FloatArray(3)
-            ColorUtils.colorToHSL(average, hsl)
-            hsl[1] = hsl[1].coerceIn(0.15f, 0.55f)
-            hsl[2] = 0.22f
-            return ColorUtils.HSLToColor(hsl)
-        }
-
-        /** Nudges a skip button in the direction it skips, then springs it back. */
-        private fun bump(v: View, direction: Float) {
-            if (Tweaks.b("haptics")) v.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-            if (!Tweaks.b("media_bump")) return
-            v.animate().cancel()
-            v.animate().translationX(direction * dp(7)).setDuration(70).withEndAction {
-                v.animate().translationX(0f).setDuration(160).setInterpolator(OvershootInterpolator(3f)).start()
+        private fun pressBounce(view: View) {
+            if (Tweaks.b("haptics")) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            view.animate().cancel()
+            view.animate().scaleX(0.9f).scaleY(0.9f).setDuration(75).withEndAction {
+                view.animate().scaleX(1f).scaleY(1f)
+                    .setInterpolator(OvershootInterpolator(2.5f))
+                    .setDuration(190)
+                    .start()
             }.start()
-        }
-
-        /** Shrinks a button slightly while it is held. */
-        private fun pressScale(v: View, e: MotionEvent) {
-            if (!Tweaks.b("media_bump")) return
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.86f).scaleY(0.86f).setDuration(80).start()
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(OvershootInterpolator(3f)).start()
-            }
         }
 
         private fun restartTicker() {
@@ -664,15 +598,15 @@ class IslandRenderer(
 
         private fun updatePosition() {
             val m = bound ?: return
-            if (dragging || m.durationMs <= 0) return
-            val pos = m.currentPositionMs()
-            seek.progress = (pos / 1000).toInt()
-            showTimes(pos, m.durationMs)
+            if (dragging || m.durationMs <= 0L) return
+            val position = m.currentPositionMs()
+            seek.progress = (position / 1000L).toInt()
+            showTimes(position, m.durationMs)
         }
 
-        private fun showTimes(posMs: Long, durationMs: Long) {
-            elapsed.text = formatTime(posMs)
-            remaining.text = "-" + formatTime((durationMs - posMs).coerceAtLeast(0))
+        private fun showTimes(positionMs: Long, durationMs: Long) {
+            elapsed.text = formatTime(positionMs)
+            remaining.text = "-" + formatTime((durationMs - positionMs).coerceAtLeast(0L))
         }
     }
 
@@ -688,10 +622,26 @@ class IslandRenderer(
 
         fun bind(o: IslandContent.Ongoing, g: NotchGeometry): View {
             val accent = readableAccent(o.accentColor)
-            logo.showLogo(o.logo, accent, o.logoTinted)
+            if (o.isCall) {
+                logo.setImageResource(R.drawable.ic_call)
+                logo.imageTintList = ColorStateList.valueOf(if (o.isIncomingCall) CALL_GREEN else Color.WHITE)
+                if (o.isIncomingCall) {
+                    logo.animate().cancel()
+                    logo.scaleX = 0.82f
+                    logo.scaleY = 0.82f
+                    logo.animate().scaleX(1f).scaleY(1f)
+                        .setInterpolator(OvershootInterpolator(2.2f))
+                        .setDuration(320)
+                        .start()
+                }
+            } else {
+                logo.showLogo(o.logo, accent, o.logoTinted)
+            }
             textColumn.setPadding(0, cameraClearance(g), 0, 0)
             title.text = o.title
-            text.text = o.text
+            text.text = o.text.ifBlank {
+                if (o.isCall) context.getString(if (o.isIncomingCall) R.string.call_incoming else R.string.call_active) else ""
+            }
             text.visibility = if (o.text.isBlank()) View.GONE else View.VISIBLE
 
             if (o.chronometerBase != null) {
@@ -767,6 +717,47 @@ class IslandRenderer(
                     LinearLayout.LayoutParams(WRAP, WRAP).apply { if (index > 0) marginStart = dp(10) },
                 )
             }
+        }
+    }
+
+    private inner class DeviceCard(val root: View) {
+        private val icon: ImageView = root.findViewById(R.id.deviceIcon)
+        private val name: TextView = root.findViewById(R.id.deviceName)
+        private val subtitle: TextView = root.findViewById(R.id.deviceSubtitle)
+        private val batteryGroup: View = root.findViewById(R.id.deviceBatteryGroup)
+        private val batteryText: TextView = root.findViewById(R.id.deviceBatteryText)
+        private val batteryBar: ProgressBar = root.findViewById(R.id.deviceBatteryBar)
+        private var lastAddress: String? = null
+
+        fun bind(device: IslandContent.Device, g: NotchGeometry): View {
+            name.text = device.name
+            subtitle.setText(R.string.device_connected_subtitle)
+            icon.setImageResource(R.drawable.ic_headphones)
+            icon.background = oval(0xFF234A83.toInt())
+            icon.imageTintList = ColorStateList.valueOf(Color.WHITE)
+
+            val level = device.battery
+            batteryGroup.visibility = if (level == null) View.GONE else View.VISIBLE
+            if (level != null) {
+                batteryText.text = context.getString(R.string.percent, level)
+                val tint = if (level > 20) 0xFF64B5F6.toInt() else LOW_ORANGE
+                batteryText.setTextColor(tint)
+                batteryBar.progress = level
+                batteryBar.progressTintList = ColorStateList.valueOf(tint)
+            }
+
+            root.setPadding(dp(16), cameraClearance(g), dp(16), dp(16))
+            if (lastAddress != device.address) {
+                lastAddress = device.address
+                icon.alpha = 0.45f
+                icon.scaleX = 0.72f
+                icon.scaleY = 0.72f
+                icon.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                    .setInterpolator(OvershootInterpolator(2.3f))
+                    .setDuration(320)
+                    .start()
+            }
+            return root
         }
     }
 
@@ -867,9 +858,12 @@ class IslandRenderer(
             contextTime.visibility = if (hasCameraCorners && Tweaks.b("peek_context_time")) View.VISIBLE else View.GONE
             contextTime.translationY = (g.compactHeight / 2f - g.expandedMargin - dp(5)).coerceAtLeast(0f)
             icon.visibility = if (Tweaks.b("peek_avatar")) View.VISIBLE else View.GONE
-            icon.updateLayoutParams<ViewGroup.LayoutParams> {
+            icon.updateLayoutParams<LinearLayout.LayoutParams> {
                 width = dp(Tweaks.f("peek_icon_dp").toInt())
                 height = dp(Tweaks.f("peek_icon_dp").toInt())
+                // Match the top inset applied to the message column so the avatar sits level
+                // with the sender and first line instead of floating above them.
+                topMargin = clearance
             }
             text.maxLines = Tweaks.f("peek_lines").toInt().coerceIn(1, 6)
             title.text = p.title
@@ -884,7 +878,7 @@ class IslandRenderer(
             badge.visibility = if (badge.text.isEmpty() || !Tweaks.b("peek_badge")) View.GONE else View.VISIBLE
 
             input.hint = p.reply?.label ?: context.getString(R.string.reply_hint)
-            if (!Tweaks.b("peek_reply")) {
+            if (!Tweaks.b("peek_reply") && !p.isTest) {
                 replyRow.visibility = View.GONE
                 composeRow.visibility = View.GONE
                 sent.visibility = View.GONE
@@ -908,7 +902,7 @@ class IslandRenderer(
                 }
             }
             chips.removeAllViews()
-            if (Tweaks.b("peek_reply")) p.smartReplies.forEachIndexed { index, suggestion ->
+            if (Tweaks.b("peek_reply") || p.isTest) p.smartReplies.forEachIndexed { index, suggestion ->
                 chips.addView(
                     TextView(context).apply {
                         text = suggestion
@@ -1192,19 +1186,55 @@ class IslandRenderer(
         }.start()
     }
 
-    /** The padlock compresses, opens and settles like a Face ID confirmation. */
+    /** The handset shakes in short, crisp pulses when vibrate mode is selected. */
+    private fun playVibrate() {
+        val speed = (Tweaks.f("status_anim_speed") / 100f).coerceIn(0.5f, 2f)
+        val beat = (68f / speed).toLong().coerceAtLeast(35L)
+        statusIcon.translationX = 0f
+        statusIcon.animate().translationX(-dp(4).toFloat()).rotation(-11f).setDuration(beat).withEndAction {
+            statusIcon.animate().translationX(dp(4).toFloat()).rotation(11f).setDuration(beat).withEndAction {
+                statusIcon.animate().translationX(-dp(3).toFloat()).rotation(-8f).setDuration(beat).withEndAction {
+                    statusIcon.animate().translationX(0f).rotation(0f)
+                        .setInterpolator(OvershootInterpolator(2f))
+                        .setDuration((beat * 1.4f).toLong())
+                        .start()
+                }.start()
+            }.start()
+        }.start()
+    }
+
+    /** Silent mode gives the crossed-out bell a quick, deliberate pulse. */
+    private fun playSilent() {
+        val speed = (Tweaks.f("status_anim_speed") / 100f).coerceIn(0.5f, 2f)
+        statusIcon.alpha = 0.35f
+        statusIcon.scaleX = 0.72f
+        statusIcon.scaleY = 0.72f
+        statusIcon.rotation = -10f
+        statusIcon.animate().alpha(1f).scaleX(1.18f).scaleY(1.18f).rotation(0f)
+            .setInterpolator(OvershootInterpolator(2.7f))
+            .setDuration((270f / speed).toLong().coerceAtLeast(120L))
+            .withEndAction {
+                statusIcon.animate().scaleX(1f).scaleY(1f)
+                    .setDuration(110L)
+                    .start()
+            }.start()
+    }
+
+    /** The padlock opens with a strong spring, then snaps back into its resting shape. */
     private fun playUnlock() {
         val speed = (Tweaks.f("status_anim_speed") / 100f).coerceIn(0.5f, 2f)
-        val squeeze = (90f / speed).toLong().coerceAtLeast(45L)
-        val settle = (280f / speed).toLong().coerceAtLeast(100L)
-        statusIcon.animate().scaleX(0.78f).scaleY(0.78f).rotation(-10f)
+        val squeeze = (105f / speed).toLong().coerceAtLeast(45L)
+        val settle = (360f / speed).toLong().coerceAtLeast(140L)
+        statusIcon.animate().scaleX(0.42f).scaleY(0.42f).rotation(-34f)
+            .translationY(dp(7).toFloat()).alpha(0.25f)
             .setDuration(squeeze).withEndAction {
                 statusIcon.setImageResource(R.drawable.ic_lock_open)
-                statusIcon.animate().scaleX(1.08f).scaleY(1.08f).rotation(0f)
-                    .setInterpolator(OvershootInterpolator(2.4f))
+                statusIcon.animate().scaleX(1.42f).scaleY(1.42f).rotation(14f)
+                    .translationY(-dp(3).toFloat()).alpha(1f)
+                    .setInterpolator(OvershootInterpolator(3.2f))
                     .setDuration(settle).withEndAction {
-                        statusIcon.animate().scaleX(1f).scaleY(1f)
-                            .setDuration(100L).start()
+                        statusIcon.animate().scaleX(1f).scaleY(1f).rotation(0f).translationY(0f)
+                            .setDuration(120L).start()
                     }.start()
                 statusIcon.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             }.start()
@@ -1215,6 +1245,9 @@ class IslandRenderer(
         if (statusAnimationKey == null) return
         statusIcon.animate().cancel()
         statusIcon.rotation = 0f
+        statusIcon.translationX = 0f
+        statusIcon.translationY = 0f
+        statusIcon.alpha = 1f
         statusIcon.scaleX = 1f
         statusIcon.scaleY = 1f
         statusAnimationKey = null
