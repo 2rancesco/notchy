@@ -10,6 +10,11 @@ class Prefs(context: Context) {
     private val sp: SharedPreferences =
         context.applicationContext.getSharedPreferences("notchy", Context.MODE_PRIVATE)
 
+    /** Master switch: when off, the island is hidden everywhere. */
+    var islandEnabled: Boolean
+        get() = sp.getBoolean(KEY_ISLAND_ENABLED, true)
+        set(value) = sp.edit { putBoolean(KEY_ISLAND_ENABLED, value) }
+
     var showMedia: Boolean
         get() = sp.getBoolean(KEY_MEDIA, true)
         set(value) = sp.edit { putBoolean(KEY_MEDIA, value) }
@@ -99,6 +104,7 @@ class Prefs(context: Context) {
         sp.unregisterOnSharedPreferenceChangeListener(listener)
 
     companion object {
+        private const val KEY_ISLAND_ENABLED = "island_enabled"
         private const val KEY_MEDIA = "show_media"
         private const val KEY_NOTIFICATIONS = "show_notifications"
         private const val KEY_CHARGING = "show_charging"

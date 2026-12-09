@@ -430,6 +430,9 @@ class IslandRenderer(
         private val previous: ImageButton = root.findViewById(R.id.previous)
         private val next: ImageButton = root.findViewById(R.id.next)
         private val wave = WaveformView(context)
+        private val flatTrack = seek.progressDrawable
+        private val wavyTrack = WavyProgressDrawable(density)
+        private val darkScrim = scrim.background
         private var bound: IslandContent.Media? = null
         private var dragging = false
 
@@ -481,8 +484,13 @@ class IslandRenderer(
                 }
             })
             root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) = restartTicker()
+                override fun onViewAttachedToWindow(v: View) {
+                    wavyTrack.setPlaying(Tweaks.b("media_moto") && bound?.isPlaying == true)
+                    restartTicker()
+                }
+
                 override fun onViewDetachedFromWindow(v: View) {
+                    wavyTrack.setPlaying(false)
                     root.removeCallbacks(ticker)
                 }
             })
@@ -508,13 +516,18 @@ class IslandRenderer(
                 topMargin = besideCamera(g, dp(20))
             }
 
+            val moto = Tweaks.b("media_moto")
+            val coverOn = moto || Tweaks.b("media_cover")
+            val motoColor = motoBackground(m.art)
+            applyPlayerStyle(moto, motoColor)
+
             val trackChanged = sameSource && (previousBound?.title != m.title || previousBound.artist != m.artist)
             val showTrack = {
                 title.text = m.title
                 artist.text = m.artist
                 art.setImageBitmap(m.art)
                 cover.setImageBitmap(m.art)
-                scrim.visibility = if (m.art != null && Tweaks.b("media_cover")) View.VISIBLE else View.GONE
+                scrim.visibility = if (m.art != null && coverOn) View.VISIBLE else View.GONE
             }
             // Apple: animate content updates (content-replace) rather than swapping abruptly.
             if (trackChanged && root.isShown) {
@@ -542,14 +555,68 @@ class IslandRenderer(
             seek.max = (m.durationMs / 1000).toInt()
             updatePosition()
             restartTicker()
-            val coverOn = Tweaks.b("media_cover")
             cover.visibility = if (coverOn) View.VISIBLE else View.GONE
             scrim.visibility = if (coverOn && m.art != null) View.VISIBLE else View.GONE
-            scrim.alpha = (Tweaks.f("media_scrim") / 100f).coerceIn(0f, 1f)
-            art.visibility = if (!coverOn || Tweaks.b("media_thumb")) View.VISIBLE else View.GONE
+            scrim.alpha = if (moto) 1f else (Tweaks.f("media_scrim") / 100f).coerceIn(0f, 1f)
+            art.visibility = if (!coverOn || (Tweaks.b("media_thumb") && !moto)) View.VISIBLE else View.GONE
+            wavyTrack.setPlaying(moto && m.isPlaying)
             if (!Tweaks.b("media_seek")) seekRow.visibility = View.GONE
             waveformSlot.visibility = if (Tweaks.b("media_wave")) View.VISIBLE else View.GONE
             return frame
+        }
+
+        /**
+         * Motorola / Android 15 media card: a tone of the cover colour fills the card, the cover
+         * fades in from the right, the seek bar is a wave and play/pause is a white pill.
+         */
+        private fun applyPlayerStyle(moto: Boolean, tone: Int) {
+            frame.setBackgroundColor(if (moto) tone else Color.TRANSPARENT)
+            if (moto) {
+                scrim.background = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(tone, tone, ColorUtils.setAlphaComponent(tone, 70)),
+                ).apply { setColors(intArrayOf(tone, tone, ColorUtils.setAlphaComponent(tone, 70)), floatArrayOf(0f, 0.38f, 1f)) }
+                seek.progressDrawable = wavyTrack
+                playPause.setBackgroundResource(0)
+                playPause.background = GradientDrawable().apply {
+                    setColor(Color.WHITE)
+                    cornerRadius = dp(24).toFloat()
+                }
+                playPause.imageTintList = ColorStateList.valueOf(tone)
+                playPause.setPadding(dp(14), dp(10), dp(14), dp(10))
+                playPause.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                    width = dp(80)
+                    height = dp(48)
+                    marginStart = dp(18)
+                    marginEnd = dp(18)
+                }
+            } else {
+                scrim.background = darkScrim
+                seek.progressDrawable = flatTrack
+                playPause.setBackgroundResource(R.drawable.island_button_bg)
+                playPause.imageTintList = ColorStateList.valueOf(Color.WHITE)
+                playPause.setPadding(dp(12), dp(12), dp(12), dp(12))
+                playPause.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                    width = dp(60)
+                    height = dp(60)
+                    marginStart = dp(28)
+                    marginEnd = dp(28)
+                }
+            }
+        }
+
+        /** A dark tone of the album art's average colour, like the system media card's background. */
+        private fun motoBackground(art: Bitmap?): Int {
+            if (art == null || art.isRecycled) return DEFAULT_PLAYER_TONE
+            val average = runCatching {
+                val readable = if (art.config == Bitmap.Config.HARDWARE) art.copy(Bitmap.Config.ARGB_8888, false) else art
+                readable.scale(1, 1).getPixel(0, 0)
+            }.getOrDefault(DEFAULT_PLAYER_TONE)
+            val hsl = FloatArray(3)
+            ColorUtils.colorToHSL(average, hsl)
+            hsl[1] = hsl[1].coerceIn(0.15f, 0.55f)
+            hsl[2] = 0.22f
+            return ColorUtils.HSLToColor(hsl)
         }
 
         /** Nudges a skip button in the direction it skips, then springs it back. */
@@ -1158,6 +1225,7 @@ class IslandRenderer(
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private val UNSPECIFIED = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         private const val SHELF_TILE_DP = 60
+        private const val DEFAULT_PLAYER_TONE = 0xFF2B2930.toInt()
 
         /** Words that say a number in a message is a one-time code (English and Italian). */
         private val CODE_HINT = Regex("(code|otp|verif|passcode|password|pin\\b|one-time|codice|monouso|conferma)", RegexOption.IGNORE_CASE)

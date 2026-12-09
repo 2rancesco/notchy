@@ -562,7 +562,7 @@ class NotchyAccessibilityService : AccessibilityService(), IslandView.Host {
     private fun updateSuppressed() {
         val fullscreen = prefs.hideInFullscreen && !statusBarVisible
         val excluded = foregroundPackage in prefs.excludedPackages
-        island?.suppressed = fullscreen || excluded
+        island?.suppressed = fullscreen || excluded || !prefs.islandEnabled
     }
 
     // --- IslandView.Host ---------------------------------------------------------------------

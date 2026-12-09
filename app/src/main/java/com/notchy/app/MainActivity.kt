@@ -35,9 +35,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.splashscreen.SplashScreenViewProvider
 import androidx.core.net.toUri
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
+import androidx.core.view.updateLayoutParams
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
@@ -84,6 +82,55 @@ class MainActivity : AppCompatActivity() {
         if (uri != null) importSettingsFrom(uri)
     }
 
+    private var currentTab = R.id.tabHome
+
+    /** Bottom navigation: Home, Island, Try it and Advanced each show their own page. */
+    private fun setUpTabs(saved: Bundle?) {
+        // The bottom bar overlays the scroll area, so the scroll area leaves room for it.
+        binding.bottomNav.addOnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) {
+                binding.scroll.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = v.height }
+            }
+        }
+        binding.bottomNav.setOnItemSelectedListener { item ->
+            showTab(item.itemId)
+            true
+        }
+        val start = saved?.getInt(STATE_TAB, R.id.tabHome) ?: R.id.tabHome
+        binding.bottomNav.selectedItemId = start
+        showTab(start)
+    }
+
+    private fun showTab(itemId: Int) {
+        currentTab = itemId
+        binding.pageHome.visibility = if (itemId == R.id.tabHome) View.VISIBLE else View.GONE
+        binding.pageIsland.visibility = if (itemId == R.id.tabIsland) View.VISIBLE else View.GONE
+        binding.pageTest.visibility = if (itemId == R.id.tabTest) View.VISIBLE else View.GONE
+        binding.pageAdvanced.visibility = if (itemId == R.id.tabAdvanced) View.VISIBLE else View.GONE
+        binding.collapsing.title = getString(
+            when (itemId) {
+                R.id.tabIsland -> R.string.tab_island
+                R.id.tabTest -> R.string.tab_test
+                R.id.tabAdvanced -> R.string.tab_advanced
+                else -> R.string.app_name
+            },
+        )
+        binding.scroll.scrollTo(0, 0)
+        binding.appBar.setExpanded(true, false)
+        if (itemId != R.id.tabTest) stopTestSequence()
+    }
+
+    /** Master switch: turns the whole island on or off. */
+    private fun setUpIslandSwitch() {
+        fun renderIslandStatus(enabled: Boolean) =
+            binding.islandStatus.setText(if (enabled) R.string.island_switch_on else R.string.island_switch_off)
+        renderIslandStatus(prefs.islandEnabled)
+        bind(binding.switchIsland, prefs.islandEnabled) { enabled ->
+            prefs.islandEnabled = enabled
+            renderIslandStatus(enabled)
+        }
+    }
+
     private fun hasBluetoothPermission() =
         checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
@@ -102,16 +149,10 @@ class MainActivity : AppCompatActivity() {
         binding.downloadUpdate.setOnClickListener { appUpdater.downloadUpdate() }
         binding.installUpdate.setOnClickListener { appUpdater.install(this) }
 
-        val basePaddingTop = binding.content.paddingTop
-        val basePaddingBottom = binding.content.paddingBottom
-        ViewCompat.setOnApplyWindowInsetsListener(binding.content) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.updatePadding(top = basePaddingTop, bottom = basePaddingBottom + bars.bottom)
-            insets
-        }
-
         setUpPermissions()
         setUpToggles()
+        setUpIslandSwitch()
+        setUpTabs(savedInstanceState)
         homeSettingsBuilder = HomeSettingsBuilder(
             this,
             binding.advancedSettingsContainer,
@@ -155,6 +196,11 @@ class MainActivity : AppCompatActivity() {
                 .withEndAction { decor.removeView(art) }
                 .start()
         }.start()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_TAB, currentTab)
     }
 
     override fun onDestroy() {
@@ -433,6 +479,7 @@ class MainActivity : AppCompatActivity() {
         const val ART_HOLD_MS = 700L
         const val ART_FADE_MS = 380L
         const val WHATSAPP_PACKAGE = "com.whatsapp"
+        const val STATE_TAB = "selected_tab"
         const val WHATSAPP_GREEN = 0xFF25D366.toInt()
         const val TEST_ITEM_MS = 12_000L
         const val DEMO_ITEM_MS = 3_800L
@@ -441,6 +488,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun runTestScenario(scenario: TestScenario, fromDemo: Boolean = false) {
         if (!fromDemo) stopTestSequence()
+        if (!prefs.islandEnabled) {
+            Toast.makeText(this, R.string.test_island_off, Toast.LENGTH_SHORT).show()
+            if (fromDemo) stopTestSequence()
+            return
+        }
         if (!NotchyAccessibilityService.isRunning) {
             Toast.makeText(this, R.string.test_needs_overlay, Toast.LENGTH_SHORT).show()
             if (fromDemo) stopTestSequence()
@@ -519,6 +571,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun runAllTests() {
+        if (!prefs.islandEnabled) {
+            Toast.makeText(this, R.string.test_island_off, Toast.LENGTH_SHORT).show()
+            return
+        }
         if (!NotchyAccessibilityService.isRunning) {
             Toast.makeText(this, R.string.test_needs_overlay, Toast.LENGTH_SHORT).show()
             return

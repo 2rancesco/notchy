@@ -95,6 +95,7 @@ object Tweaks {
         sl("low_battery_level", LIVE, "First low battery warning at", 20f, 15f, 40f, 5f, "%"),
 
         // --- Music player ---
+        sw("media_moto", MUSIC, "Motorola style player (Android 15 media card)", true),
         sw("media_cover", MUSIC, "Album cover as background (Android style)", false),
         sl("media_scrim", MUSIC, "Darkening over the cover", 100f, 0f, 100f, 5f, "%"),
         sw("media_thumb", MUSIC, "Also show the small cover square", false),
