@@ -202,8 +202,9 @@ class NotchyNotificationListener : NotificationListenerService() {
         ) return null
 
         val incomingCall = isCall && n.actions.orEmpty().any { action ->
-            action.semanticAction == Notification.Action.SEMANTIC_ACTION_ANSWER ||
-                action.title?.toString()?.contains(Regex("answer|accept", RegexOption.IGNORE_CASE)) == true
+            action.title?.toString()?.contains(
+                Regex("answer|accept|rispondi|accetta", RegexOption.IGNORE_CASE),
+            ) == true
         }
         val title = extras.text(Notification.EXTRA_TITLE).ifBlank {
             if (isCall) getString(if (incomingCall) R.string.call_incoming else R.string.call_active) else appLabel(sbn.packageName)
@@ -325,10 +326,12 @@ class NotchyNotificationListener : NotificationListenerService() {
             return actions.take(MAX_ACTIONS).map { IslandContent.Action(it.title.toString(), it.actionIntent) }
         }
 
-        val decline = actions.firstOrNull { it.semanticAction == Notification.Action.SEMANTIC_ACTION_DECLINE }
-            ?: actions.firstOrNull { it.title.toString().contains(Regex("decline|reject", RegexOption.IGNORE_CASE)) }
-        val answer = actions.firstOrNull { it.semanticAction == Notification.Action.SEMANTIC_ACTION_ANSWER }
-            ?: actions.firstOrNull { it.title.toString().contains(Regex("answer|accept", RegexOption.IGNORE_CASE)) }
+        val decline = actions.firstOrNull {
+            it.title.toString().contains(Regex("decline|reject|rifiuta|rifiutare", RegexOption.IGNORE_CASE))
+        }
+        val answer = actions.firstOrNull {
+            it.title.toString().contains(Regex("answer|accept|rispondi|accetta", RegexOption.IGNORE_CASE))
+        }
         val selected = if (answer != null) {
             listOfNotNull(decline, answer)
         } else {
