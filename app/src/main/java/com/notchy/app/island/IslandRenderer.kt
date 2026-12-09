@@ -170,6 +170,9 @@ class IslandRenderer(
             if (statusAnimationKey != content.key) {
                 statusIcon.animate().cancel()
                 statusIcon.rotation = 0f
+                statusIcon.translationX = 0f
+                statusIcon.translationY = 0f
+                statusIcon.alpha = 1f
                 statusIcon.scaleX = 1f
                 statusIcon.scaleY = 1f
                 unlockAnimated = false
