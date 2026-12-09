@@ -107,7 +107,7 @@ class MainActivity : AppCompatActivity() {
         binding.pageIsland.visibility = if (itemId == R.id.tabIsland) View.VISIBLE else View.GONE
         binding.pageTest.visibility = if (itemId == R.id.tabTest) View.VISIBLE else View.GONE
         binding.pageAdvanced.visibility = if (itemId == R.id.tabAdvanced) View.VISIBLE else View.GONE
-        binding.collapsing.title = getString(
+        binding.toolbar.title = getString(
             when (itemId) {
                 R.id.tabIsland -> R.string.tab_island
                 R.id.tabTest -> R.string.tab_test

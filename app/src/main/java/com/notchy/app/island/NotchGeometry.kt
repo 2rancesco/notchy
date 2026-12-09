@@ -42,7 +42,7 @@ data class NotchGeometry(
     fun dp(value: Float) = value * density
 
     /** Size of icons and art in the compact and minimal presentations. */
-    val compactIconSize get() = compactHeight * 0.64f
+    val compactIconSize get() = compactHeight * 0.64f * (Tweaks.f("compact_icon_scale") / 100f).coerceIn(0.6f, 1.4f)
 
     /**
      * Space between compact content and the pill's rounded end. Equal to the gap above and
@@ -51,7 +51,7 @@ data class NotchGeometry(
     val capPadding get() = (compactHeight - compactIconSize) / 2
 
     /** Apple: content sits snug against the camera, with no padding beyond a hairline. */
-    val cameraSpacing get() = dp(4f)
+    val cameraSpacing get() = dp(Tweaks.f("camera_spacing").coerceIn(0f, 16f))
 
     /** Gap between the island and a detached minimal bubble. */
     val bubbleGap get() = dp(6f)
@@ -123,7 +123,7 @@ data class NotchGeometry(
             val bounds = display.cutout?.let(::anyCutoutBounds)
             val diameter = (bounds?.let { min(it.width(), it.height()) } ?: (22 * density)).coerceIn(14 * density, 40 * density)
             val scale = prefs.sizeScale.coerceIn(0.4f, 2.5f)
-            val thickness = (diameter + 10 * density) * scale
+            val thickness = (diameter + 10 * density) * scale * (Tweaks.f("compact_height_scale") / 100f).coerceIn(0.75f, 1.5f)
             val cameraY = bounds?.centerY() ?: (size.y / 2f)
             return NotchGeometry(
                 screenWidth = size.x,
@@ -187,7 +187,8 @@ data class NotchGeometry(
             cameraCenterY = cameraCenterY.coerceAtMost(statusBarHeight.toFloat())
 
             val scale = prefs.sizeScale.coerceIn(0.4f, 2.5f)
-            var compactHeight = (cameraDiameter + 10 * density) * scale
+            var compactHeight = (cameraDiameter + 10 * density) * scale *
+                (Tweaks.f("compact_height_scale") / 100f).coerceIn(0.75f, 1.5f)
             // Cameras close to the top edge: shrink the pill so it stays centred on the lens
             // instead of being pushed down.
             val minTop = 1.5f * density

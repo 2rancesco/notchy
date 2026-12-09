@@ -63,7 +63,7 @@ class HomeSettingsBuilder(
 
     private val sections = mutableListOf<Section>()
     private val rowViews = mutableMapOf<String, View>()
-    private val expandedGroups = mutableSetOf<String>()
+    private val expandedGroups = mutableSetOf("Island appearance")
     private var backupCard: View? = null
     private var searchBox: EditText? = null
     private var query = ""
@@ -77,28 +77,28 @@ class HomeSettingsBuilder(
     )
 
     private val categoryOrder = listOf(
-        "Appearance",
-        "Outline",
-        "Notifications",
+        "Island appearance",
+        "Size & spacing",
         "Pop-up layout",
+        "Notifications",
         "Live activities",
         "Quick controls",
         "Quick Shot",
         "Gestures",
-        "Animation & feedback",
+        "Animations & feedback",
         "Timing",
     )
 
     private val categoryDescriptions = mapOf(
-        "Appearance" to R.string.home_appearance_desc,
-        "Outline" to R.string.home_outline_desc,
+        "Island appearance" to R.string.home_appearance_desc,
+        "Size & spacing" to R.string.home_shape_desc,
         "Pop-up layout" to R.string.home_popup_layout_desc,
         "Notifications" to R.string.home_notifications_desc,
         "Live activities" to R.string.home_live_desc,
         "Quick controls" to R.string.home_controls_desc,
         "Quick Shot" to R.string.home_quickshot_desc,
         "Gestures" to R.string.home_gestures_desc,
-        "Animation & feedback" to R.string.home_animation_desc,
+        "Animations & feedback" to R.string.home_animation_desc,
         "Timing" to R.string.home_timing_desc,
     )
 

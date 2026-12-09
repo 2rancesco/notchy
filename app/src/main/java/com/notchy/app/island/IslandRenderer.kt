@@ -98,6 +98,8 @@ class IslandRenderer(
     private val statusIcon = logoView()
     private val statusText = boldText()
     private var unlockAnimated = false
+    private var ringerAnimated = false
+    private var statusAnimationKey: String? = null
 
     // Minimal views, for the detached bubble.
     private val minimalArt = artView(radiusFraction = 0.5f)
@@ -151,7 +153,19 @@ class IslandRenderer(
         listOf(compactText, compactChrono, statusText).forEach {
             it.setTextSize(TypedValue.COMPLEX_UNIT_PX, compactTextSize)
         }
-        if (content !is IslandContent.Status || content.kind != IslandContent.Status.Kind.UNLOCK) unlockAnimated = false
+        if (content is IslandContent.Status) {
+            if (statusAnimationKey != content.key) {
+                statusIcon.animate().cancel()
+                statusIcon.rotation = 0f
+                statusIcon.scaleX = 1f
+                statusIcon.scaleY = 1f
+                unlockAnimated = false
+                ringerAnimated = false
+                statusAnimationKey = content.key
+            }
+        } else {
+            resetStatusAnimations()
+        }
 
         return when (content) {
             is IslandContent.Media -> {
@@ -201,7 +215,7 @@ class IslandRenderer(
             is IslandContent.Status -> {
                 val (iconRes, color) = statusStyle(content.kind)
                 statusIcon.imageTintList = ColorStateList.valueOf(color)
-                if (content.kind == IslandContent.Status.Kind.UNLOCK) {
+                if (content.kind == IslandContent.Status.Kind.UNLOCK && Tweaks.b("animate_unlock")) {
                     if (!unlockAnimated) {
                         unlockAnimated = true
                         statusIcon.setImageResource(R.drawable.ic_lock)
@@ -209,6 +223,10 @@ class IslandRenderer(
                     }
                 } else {
                     statusIcon.setImageResource(iconRes)
+                }
+                if (content.kind == IslandContent.Status.Kind.RING && Tweaks.b("animate_ringer") && !ringerAnimated) {
+                    ringerAnimated = true
+                    statusIcon.post(::playRinger)
                 }
                 statusText.setFittableText(content.text)
                 statusText.setTextColor(color)
@@ -1157,16 +1175,51 @@ class IslandRenderer(
         IslandContent.Status.Kind.CAMERA -> R.drawable.ic_camera to Color.WHITE
     }
 
-    /** The padlock springs open, like Face ID unlocking on iPhone. */
-    private fun playUnlock() {
-        statusIcon.animate().scaleX(0.8f).scaleY(0.8f).setDuration(90).withEndAction {
-            statusIcon.setImageResource(R.drawable.ic_lock_open)
-            statusIcon.animate().scaleX(1f).scaleY(1f)
-                .setInterpolator(OvershootInterpolator(3f))
-                .setDuration(280)
-                .start()
-            statusIcon.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    /** A short, damped bell swing for the transition into ring mode. */
+    private fun playRinger() {
+        val speed = (Tweaks.f("status_anim_speed") / 100f).coerceIn(0.5f, 2f)
+        val beat = (105f / speed).toLong().coerceAtLeast(45L)
+        statusIcon.rotation = 0f
+        statusIcon.animate().rotation(-19f).setDuration(beat).withEndAction {
+            statusIcon.animate().rotation(15f).setDuration(beat).withEndAction {
+                statusIcon.animate().rotation(-9f).setDuration(beat).withEndAction {
+                    statusIcon.animate().rotation(0f)
+                        .setInterpolator(OvershootInterpolator(1.6f))
+                        .setDuration((beat * 1.25f).toLong())
+                        .start()
+                }.start()
+            }.start()
         }.start()
+    }
+
+    /** The padlock compresses, opens and settles like a Face ID confirmation. */
+    private fun playUnlock() {
+        val speed = (Tweaks.f("status_anim_speed") / 100f).coerceIn(0.5f, 2f)
+        val squeeze = (90f / speed).toLong().coerceAtLeast(45L)
+        val settle = (280f / speed).toLong().coerceAtLeast(100L)
+        statusIcon.animate().scaleX(0.78f).scaleY(0.78f).rotation(-10f)
+            .setDuration(squeeze).withEndAction {
+                statusIcon.setImageResource(R.drawable.ic_lock_open)
+                statusIcon.animate().scaleX(1.08f).scaleY(1.08f).rotation(0f)
+                    .setInterpolator(OvershootInterpolator(2.4f))
+                    .setDuration(settle).withEndAction {
+                        statusIcon.animate().scaleX(1f).scaleY(1f)
+                            .setDuration(100L).start()
+                    }.start()
+                statusIcon.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }.start()
+    }
+
+    /** Reset one-shot animations when a transient preview leaves the island. */
+    fun resetStatusAnimations() {
+        if (statusAnimationKey == null) return
+        statusIcon.animate().cancel()
+        statusIcon.rotation = 0f
+        statusIcon.scaleX = 1f
+        statusIcon.scaleY = 1f
+        statusAnimationKey = null
+        unlockAnimated = false
+        ringerAnimated = false
     }
 
     private fun ProgressRingView.bindProgress(o: IslandContent.Ongoing, accent: Int) {

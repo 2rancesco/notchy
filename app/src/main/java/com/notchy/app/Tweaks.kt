@@ -43,34 +43,41 @@ object Tweaks {
     private fun tx(key: String, group: String, title: String, default: String) =
         Def(key, Kind.TEXT, group, title, default)
 
-    private const val LOOK = "Appearance"
+    private const val LOOK = "Island appearance"
+    private const val SHAPE = "Size & spacing"
     private const val POPUP = "Notifications"
     private const val LAYOUT = "Pop-up layout"
-    private const val OUTLINE = "Outline"
+    private const val OUTLINE = LOOK
     private const val LIVE = "Live activities"
     private const val MUSIC = "Music player"
     private const val CONTROLS = "Quick controls"
     private const val SHOT = "Quick Shot"
-    private const val ANIM = "Animation & feedback"
+    private const val ANIM = "Animations & feedback"
     private const val TIMING = "Timing"
     private const val GESTURES = "Gestures"
     private const val POSITION = "Position & size"
 
     val defs: List<Def> = listOf(
         // --- Look ---
-        sw("style_ios", LOOK, "iOS look (black space for the camera, content below it)", true),
-        col("island_color", LOOK, "Island colour", 0xFF000000.toInt()),
+        sw("style_ios", LOOK, "iOS layout (keep the camera area clear)", true),
+        ch("island_fill_mode", LOOK, "Island finish", 0, listOf("Glossy charcoal", "Soft activity tint", "Custom colour")),
+        col("island_color", LOOK, "Custom island colour", 0xFF000000.toInt()),
         sl("island_opacity", LOOK, "Island opacity", 100f, 0f, 100f, 1f, "%"),
         ch("keyline_mode", OUTLINE, "Outline (key line)", 0, listOf("Auto (dark mode only)", "Always, content colour", "Off", "Always, custom colour")),
         col("keyline_color", OUTLINE, "Outline custom colour", 0xFFFFFFFF.toInt()),
         sl("keyline_width", OUTLINE, "Outline width", 1f, 0.5f, 4f, 0.5f, " dp"),
         sl("keyline_opacity", OUTLINE, "Outline strength", 110f, 0f, 255f, 5f),
-        sl("corner_radius", LOOK, "Corner roundness", 40f, 10f, 60f, 1f, " dp"),
-        sl("expanded_margin", LOOK, "Inner padding of cards", 18f, 6f, 28f, 1f, " dp"),
-        sl("expanded_width", LOOK, "Max width of cards", 420f, 240f, 520f, 10f, " dp"),
+        sl("corner_radius", LOOK, "Expanded corner roundness", 40f, 10f, 60f, 1f, " dp"),
+        sl("expanded_margin", LOOK, "Expanded card inner padding", 18f, 6f, 28f, 1f, " dp"),
+        sl("expanded_width", LOOK, "Maximum expanded width", 420f, 240f, 520f, 10f, " dp"),
         sl("text_scale", LOOK, "Text size", 100f, 60f, 180f, 5f, "%"),
         col("text_primary", LOOK, "Main text colour", 0xFFFFFFFF.toInt()),
         col("text_secondary", LOOK, "Secondary text colour", 0xA6FFFFFF.toInt()),
+
+        // --- Compact shape and spacing ---
+        sl("compact_height_scale", SHAPE, "Compact island height", 100f, 80f, 140f, 2f, "%"),
+        sl("compact_icon_scale", SHAPE, "Compact icon size", 100f, 75f, 130f, 5f, "%"),
+        sl("camera_spacing", SHAPE, "Gap beside the camera", 4f, 0f, 12f, 1f, " dp"),
 
         // --- Notification pop-up ---
         sl("peek_width", LAYOUT, "Pop-up width", 280f, 200f, 420f, 10f, " dp"),
@@ -121,8 +128,11 @@ object Tweaks {
         tx("qs_folder", SHOT, "Pictures folder name", "Notchy"),
 
         // --- Animation & feedback ---
-        sl("anim_speed", ANIM, "Animation speed", 100f, 40f, 250f, 10f, "%"),
-        sl("anim_bounce", ANIM, "Bounciness when growing (lower = bouncier)", 0.82f, 0.2f, 1f, 0.02f),
+        sl("anim_speed", ANIM, "Island movement speed", 100f, 40f, 250f, 10f, "%"),
+        sl("anim_bounce", ANIM, "Island expansion bounciness", 0.82f, 0.2f, 1f, 0.02f),
+        sw("animate_ringer", ANIM, "Animate the ringer bell", true),
+        sw("animate_unlock", ANIM, "Animate the unlock icon", true),
+        sl("status_anim_speed", ANIM, "Ringer and unlock animation speed", 100f, 50f, 200f, 10f, "%"),
         sw("haptics", ANIM, "Vibration feedback on the island", true),
 
         // --- Timing ---

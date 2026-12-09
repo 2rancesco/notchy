@@ -7,7 +7,9 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Shader
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
@@ -209,6 +211,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     }
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+    private val fillBounds = RectF()
     private val keyLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val pillPath = Path()
     private val bubblePath = Path()
@@ -349,7 +352,10 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         val peekGutters = primary is IslandContent.Peek && !(primary as IslandContent.Peek).compact
         expandedSlot.setPadding(m, m + if (peekGutters) 0 else renderer.expandedTopInset(g), m, m)
         // With nothing to show, keep the old views so they fade out with the shrinking pill.
-        val p = primary ?: return
+        val p = primary ?: run {
+            renderer.resetStatusAnimations()
+            return
+        }
         val compact = renderer.bindCompact(p, g)
         leadingSlot.show(compact.leading)
         // With a second activity, the first uses the minimal presentation: leading side only.
@@ -808,10 +814,35 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
 
     private fun drawShape(canvas: Canvas, path: Path, alpha: Float, content: IslandContent?) {
         if (alpha <= 0.01f) return
-        val fill = Tweaks.i("island_color")
-        fillPaint.color = fill
-        fillPaint.alpha = (alpha * (Tweaks.f("island_opacity") / 100f) * Color.alpha(fill)).toInt().coerceIn(0, 255)
+        val opacity = Tweaks.f("island_opacity").coerceIn(0f, 100f) / 100f
+        when (Tweaks.i("island_fill_mode")) {
+            1 -> {
+                fillPaint.shader = null
+                val tinted = ColorUtils.blendARGB(0xFF08090D.toInt(), renderer.accentOf(content), 0.22f)
+                fillPaint.color = tinted
+                fillPaint.alpha = (alpha * opacity * Color.alpha(tinted)).toInt().coerceIn(0, 255)
+            }
+            2 -> {
+                fillPaint.shader = null
+                val custom = Tweaks.i("island_color")
+                fillPaint.color = custom
+                fillPaint.alpha = (alpha * opacity * Color.alpha(custom)).toInt().coerceIn(0, 255)
+            }
+            else -> {
+                path.computeBounds(fillBounds, true)
+                val bottom = fillBounds.bottom.coerceAtLeast(fillBounds.top + 1f)
+                fillPaint.shader = LinearGradient(
+                    0f, fillBounds.top, 0f, bottom,
+                    intArrayOf(0xFF252832.toInt(), 0xFF090A0E.toInt(), 0xFF171920.toInt()),
+                    floatArrayOf(0f, 0.58f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+                fillPaint.color = Color.WHITE
+                fillPaint.alpha = (alpha * opacity * 255f).toInt().coerceIn(0, 255)
+            }
+        }
         canvas.drawPath(path, fillPaint)
+        fillPaint.shader = null
         // Apple: in dark surroundings, a key line in the content's colour separates the island
         // from what's behind it. The outline mode in Customize can force it on, off or custom.
         val lineMode = Tweaks.i("keyline_mode")
@@ -870,7 +901,9 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
             pointerSequenceActive = true
             // Touching an alert keeps it open, as if the user had expanded it.
             if (expandedKey == null && alertKey != null && mode == Mode.EXPANDED) expandedKey = alertKey
-            if (primary is IslandContent.Controls || mode == Mode.EXPANDED && primary is IslandContent.Peek) {
+            if (primary is IslandContent.Controls ||
+                mode == Mode.EXPANDED && (primary is IslandContent.Peek || primary is IslandContent.Media || primary is IslandContent.Ongoing)
+            ) {
                 IslandStore.extendTransient()
             }
             scheduleAutoCollapse()

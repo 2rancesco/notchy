@@ -64,6 +64,8 @@ object IslandStore {
     private var testMedia: IslandContent.Media? = null
     private var testTransient: IslandContent? = null
     private var testExpandedKey: String? = null
+    private var testTransientPinned = false
+    private var testMediaPinned = false
     private var mediaPausedAt = 0L
     private val ongoing = LinkedHashMap<String, IslandContent.Ongoing>()
 
@@ -78,10 +80,12 @@ object IslandStore {
     private val endTestTransient = Runnable {
         testTransient = null
         testExpandedKey = null
+        testTransientPinned = false
         publish()
     }
     private val endTestMedia = Runnable {
         testMedia = null
+        testMediaPinned = false
         publish()
     }
     private val reevaluate = Runnable { publish() }
@@ -244,6 +248,7 @@ object IslandStore {
     fun showTestContent(content: IslandContent, durationMs: Long, expand: Boolean = false) {
         testTransient = content
         testExpandedKey = content.key.takeIf { expand }
+        testTransientPinned = false
         handler.removeCallbacks(endTestTransient)
         handler.postDelayed(endTestTransient, durationMs)
         publish()
@@ -251,15 +256,17 @@ object IslandStore {
 
     fun clearTestPreviews() {
         handler.removeCallbacks(endTestTransient)
-        val changed = testTransient != null || testExpandedKey != null
+        val changed = testTransient != null || testExpandedKey != null || testTransientPinned
         testTransient = null
         testExpandedKey = null
+        testTransientPinned = false
         if (changed) publish()
     }
 
     /** Temporarily puts a synthetic media session in front of real playback. */
     fun showTestMedia(content: IslandContent.Media, durationMs: Long) {
         testMedia = content
+        testMediaPinned = false
         handler.removeCallbacks(endTestMedia)
         handler.postDelayed(endTestMedia, durationMs)
         publish()
@@ -269,6 +276,7 @@ object IslandStore {
         handler.removeCallbacks(endTestMedia)
         if (testMedia == null) return
         testMedia = null
+        testMediaPinned = false
         publish()
     }
 
@@ -295,14 +303,38 @@ object IslandStore {
         publish()
     }
 
-    /** Keeps the current transient up for another full duration, e.g. while it's being used. */
+    /** Keeps live content or an interactive test preview on screen while the user is using it. */
     fun extendTransient() {
+        if (testTransient != null && !testTransientPinned) {
+            handler.removeCallbacks(endTestTransient)
+            handler.postDelayed(endTestTransient, TEST_INTERACTION_MS)
+            return
+        }
+        if (testMedia != null && !testMediaPinned) {
+            handler.removeCallbacks(endTestMedia)
+            handler.postDelayed(endTestMedia, TEST_INTERACTION_MS)
+            return
+        }
         val c = currentTransient ?: return
         if (!pinned) restartTimer(if (c is IslandContent.Controls) CONTROLS_MS else PEEK_MS)
     }
 
-    /** Holds the current transient on screen (while the user types a reply). */
+    /** Holds live content or a test preview on screen while the user types a reply. */
     fun pinTransient(pin: Boolean) {
+        if (testTransient != null) {
+            if (testTransientPinned == pin) return
+            testTransientPinned = pin
+            handler.removeCallbacks(endTestTransient)
+            if (!pin) handler.postDelayed(endTestTransient, TEST_INTERACTION_MS)
+            return
+        }
+        if (testMedia != null) {
+            if (testMediaPinned == pin) return
+            testMediaPinned = pin
+            handler.removeCallbacks(endTestMedia)
+            if (!pin) handler.postDelayed(endTestMedia, TEST_INTERACTION_MS)
+            return
+        }
         if (pinned == pin) return
         pinned = pin
         if (pin) handler.removeCallbacks(endTransient) else restartTimer(1_500)
@@ -320,6 +352,10 @@ object IslandStore {
 
     /** Called when the user dismisses or opens the transient content. */
     fun dismissTransient() {
+        if (testTransient != null) {
+            clearTestPreviews()
+            return
+        }
         pinned = false
         if (currentTransient != null) advanceTransient()
     }
@@ -361,6 +397,8 @@ object IslandStore {
         handler.removeCallbacks(endTransient)
         handler.postDelayed(endTransient, durationMs)
     }
+
+    private val TEST_INTERACTION_MS = 12_000L
 
     private fun IslandContent.Peek.duration() = if (compact) COMPACT_PEEK_MS else PEEK_MS
 

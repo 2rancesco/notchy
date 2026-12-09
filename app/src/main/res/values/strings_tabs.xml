@@ -3,13 +3,13 @@
     <string name="tab_home">Home</string>
     <string name="tab_island">Island</string>
     <string name="tab_test">Try it</string>
-    <string name="tab_advanced">Advanced</string>
+    <string name="tab_advanced">Options</string>
 
     <string name="island_switch_title">Dynamic island</string>
     <string name="island_switch_on">On: the island is shown at the camera</string>
     <string name="island_switch_off">Off: the island is hidden everywhere</string>
 
-    <string name="test_tab_subtitle">Tap a tile and the example shows up in the island at the top of the screen.</string>
+    <string name="test_tab_subtitle">Choose an example, then interact with the Island itself: tap, swipe or touch and hold to try its real gestures and expanded cards.</string>
     <string name="test_island_off">The island is off. Turn it on in the Home tab first.</string>
 
     <string name="test_caption_media">Player card with cover, progress and controls</string>
