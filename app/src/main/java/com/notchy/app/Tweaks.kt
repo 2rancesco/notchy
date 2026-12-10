@@ -45,8 +45,9 @@ object Tweaks {
 
     private const val LOOK = "Appearance"
     private const val SHAPE = "Island size"
-    private const val POPUP = "Notification behaviour"
-    private const val LAYOUT = "Notification layout"
+    private const val NOTIFICATIONS = "Notifications"
+    private const val POPUP = NOTIFICATIONS
+    private const val LAYOUT = NOTIFICATIONS
     private const val OUTLINE = LOOK
     private const val LIVE = "Live updates"
     private const val MUSIC = "Music & media"
@@ -78,24 +79,29 @@ object Tweaks {
         sl("compact_icon_scale", SHAPE, "Icon size", 100f, 75f, 130f, 5f, "%"),
         sl("camera_spacing", SHAPE, "Camera gap", 4f, 0f, 12f, 1f, " dp"),
 
-        // --- Notification pop-up ---
-        sl("peek_width", LAYOUT, "Notification width", 280f, 200f, 420f, 10f, " dp"),
-        sl("peek_lines", LAYOUT, "Message lines", 1f, 1f, 4f, 1f),
-        sw("peek_avatar", LAYOUT, "Show profile or app icon", true),
-        sl("peek_icon_dp", LAYOUT, "Icon size", 34f, 20f, 56f, 2f, " dp"),
-        sw("peek_badge", LAYOUT, "Show notification count", true),
-        sw("peek_context_source", LAYOUT, "Show app name and notification type", true),
-        sw("peek_context_time", LAYOUT, "Show date and time", true),
-        ch("peek_corner_style", LAYOUT, "Information in left corner", 1, listOf("App name", "App + notification type", "Notification type only")),
-        sl("peek_corner_text_size", LAYOUT, "Corner text size", 9f, 8f, 12f, 0.5f, " sp"),
-        sw("peek_copy_code", POPUP, "Offer to copy verification codes", true),
-        sl("peek_code_clear_s", POPUP, "Clear copied codes after", 0f, 0f, 120f, 10f, " s"),
-        sw("peek_reply", POPUP, "Show reply and suggested responses", false),
-        sl("peek_s", TIMING, "Notification preview duration", 4.5f, 1f, 15f, 0.5f, " s"),
-        sl("compact_peek_s", TIMING, "Compact preview duration", 2.5f, 1f, 8f, 0.5f, " s"),
-        sl("queued_peek_s", TIMING, "Time per preview in a queue", 2.2f, 1f, 6f, 0.2f, " s"),
+        // --- Notifications: all preview, privacy, reply and timing options live together. ---
+        sw("show_notifications", NOTIFICATIONS, "Show notification previews", true),
+        sw("hide_content_locked", NOTIFICATIONS, "Hide sensitive content when locked", false),
+        sl("peek_width", NOTIFICATIONS, "Notification card width", 280f, 200f, 420f, 10f, " dp"),
+        sw("peek_title", NOTIFICATIONS, "Show sender or app title", true),
+        sw("peek_text", NOTIFICATIONS, "Show message content", true),
+        sl("peek_lines", NOTIFICATIONS, "Maximum message lines", 1f, 1f, 4f, 1f),
+        sw("peek_avatar", NOTIFICATIONS, "Show profile or app icon", true),
+        sl("peek_icon_dp", NOTIFICATIONS, "Icon size", 34f, 20f, 56f, 2f, " dp"),
+        sw("peek_badge", NOTIFICATIONS, "Show notification count", true),
+        sw("peek_context_source", NOTIFICATIONS, "Show left corner information", true),
+        sw("peek_context_time", NOTIFICATIONS, "Show date and time", true),
+        ch("peek_corner_style", NOTIFICATIONS, "Left corner information", 1, listOf("App name", "App + notification type", "Notification type only")),
+        sl("peek_corner_text_size", NOTIFICATIONS, "Corner text size", 9f, 8f, 12f, 0.5f, " sp"),
+        sw("peek_copy_code", NOTIFICATIONS, "Offer to copy verification codes", true),
+        sl("peek_code_clear_s", NOTIFICATIONS, "Clear copied code after", 0f, 0f, 120f, 10f, " s"),
+        sw("peek_reply", NOTIFICATIONS, "Show inline reply and suggestions", false),
+        sl("peek_s", NOTIFICATIONS, "Expanded notification duration", 4.5f, 1f, 15f, 0.5f, " s"),
+        sl("compact_peek_s", NOTIFICATIONS, "Compact notification duration", 2.5f, 1f, 8f, 0.5f, " s"),
+        sl("queued_peek_s", NOTIFICATIONS, "Time per queued notification", 2.2f, 1f, 6f, 0.2f, " s"),
 
         // --- Live activities ---
+        sw("show_ongoing", LIVE, "Show live activities", true),
         sw("show_downloads", LIVE, "Show download progress", false),
         sw("battery_full_alert", LIVE, "Show fully charged alert", true),
         sl("low_battery_level", LIVE, "Low battery warning threshold", 20f, 15f, 40f, 5f, "%"),

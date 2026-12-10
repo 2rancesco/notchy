@@ -18,7 +18,7 @@ class IslandSettingsPreviewView(context: Context, category: String) : View(conte
 
     private val categoryName = category
     private val cardType = when (category) {
-        "Notification layout", "Notification behaviour" -> Card.NOTIFICATION
+        "Notifications" -> Card.NOTIFICATION
         "Live updates", "Display timing" -> Card.LIVE
         "Quick actions" -> Card.CONTROLS
         "Camera" -> Card.CAMERA
@@ -51,7 +51,7 @@ class IslandSettingsPreviewView(context: Context, category: String) : View(conte
         canvas.scale(density, density)
         val w = width / density
         val h = height / density
-        val configuredWidth = if (categoryName == "Notification layout" || categoryName == "Notification behaviour") {
+        val configuredWidth = if (categoryName == "Notifications") {
             Tweaks.f("peek_width")
         } else {
             Tweaks.f("expanded_width")
@@ -186,26 +186,41 @@ class IslandSettingsPreviewView(context: Context, category: String) : View(conte
         }
 
         if (Tweaks.b("peek_context_source")) {
-            drawText(canvas, "WHATSAPP  ·  MESSAGE", textLeft, frame.top + 29f, ACCENT_TEAL, 9f, true)
+            val corner = when (Tweaks.i("peek_corner_style")) {
+                0 -> "WHATSAPP"
+                2 -> "MESSAGE"
+                else -> "WHATSAPP  ·  MESSAGE"
+            }
+            drawText(canvas, corner, textLeft, frame.top + 29f, ACCENT_TEAL, Tweaks.f("peek_corner_text_size"), true)
         }
-        drawText(canvas, "Marco", textLeft, frame.top + 49f, Tweaks.i("text_primary"), 15f, true)
-        val lines = if (Tweaks.i("peek_lines") >= 2) {
-            listOf("Are we still on for tonight?", "Let me know when you're free.")
-        } else {
-            listOf("Are we still on for tonight?")
+        if (Tweaks.b("peek_title")) {
+            drawText(canvas, "Marco", textLeft, frame.top + 49f, Tweaks.i("text_primary"), 15f, true)
         }
-        lines.forEachIndexed { index, line ->
-            drawText(canvas, line, textLeft, frame.top + 68f + index * 15f,
-                Tweaks.i("text_secondary"), 11.5f)
+        if (Tweaks.b("peek_text")) {
+            val sampleLines = listOf(
+                "Are we still on for tonight?",
+                "Let me know when you're free.",
+                "I can send you the details.",
+                "Just message me when ready.",
+            )
+            val count = Tweaks.f("peek_lines").toInt().coerceIn(1, 4)
+            sampleLines.take(count).forEachIndexed { index, line ->
+                drawText(canvas, line, textLeft, frame.top + 68f + index * 13f,
+                    Tweaks.i("text_secondary"), 10.5f)
+            }
         }
         if (Tweaks.b("peek_context_time")) {
-            drawText(canvas, "now", frame.right - pad - 22f, frame.top + 29f,
-                Tweaks.i("text_secondary"), 9f)
+            drawText(canvas, "16:42", frame.right - pad - 26f, frame.top + 29f,
+                Tweaks.i("text_secondary"), Tweaks.f("peek_corner_text_size"))
         }
-        if (Tweaks.b("peek_badge")) drawChip(canvas, "2", frame.right - pad - 23f, frame.bottom - 27f, ACCENT_TEAL)
         if (Tweaks.b("peek_reply")) {
             drawChip(canvas, "Reply", textLeft, frame.bottom - 26f, ACCENT_BLUE)
             drawChip(canvas, "Sure!", textLeft + 58f, frame.bottom - 26f, ACCENT_PURPLE)
+        } else if (Tweaks.b("peek_copy_code")) {
+            drawChip(canvas, "Copy 482 193", textLeft, frame.bottom - 26f, ACCENT_TEAL)
+        }
+        if (Tweaks.b("peek_badge")) {
+            drawChip(canvas, "2", frame.right - pad - 23f, frame.bottom - 27f, ACCENT_TEAL)
         }
     }
 

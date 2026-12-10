@@ -92,8 +92,8 @@
     <string name="home_invalid_colour">Enter a valid colour such as #4285F4.</string>
     <string name="home_appearance_desc">Background, border, colours and text — everything that changes the island’s look.</string>
     <string name="home_shape_desc">Adjust the pill and expanded card so they fit your camera and screen.</string>
-    <string name="home_notifications_desc">Choose how notification previews, verification codes and replies behave.</string>
-    <string name="home_live_desc">Choose which progress updates and battery events appear.</string>
+    <string name="home_notifications_desc">Control notification content, privacy, replies and timing.</string>
+    <string name="home_live_desc">Control calls, timers, downloads and battery activity.</string>
     <string name="home_controls_desc">Choose the shortcuts available when you expand the island.</string>
     <string name="home_quickshot_desc">Set the photo countdown, camera, image quality and save folder.</string>
     <string name="home_gestures_desc">Choose what a tap, double tap, hold or swipe does.</string>

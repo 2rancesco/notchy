@@ -67,12 +67,9 @@ class HomeSettingsBuilder(
         Category("Island size", "PERSONALISATION", R.string.home_shape_desc,
             R.drawable.ic_t_idle, com.google.android.material.R.attr.colorSecondaryContainer,
             com.google.android.material.R.attr.colorOnSecondaryContainer),
-        Category("Notification layout", "NOTIFICATIONS", R.string.home_popup_layout_desc,
+        Category("Notifications", "NOTIFICATIONS", R.string.home_notifications_desc,
             R.drawable.ic_t_notification, com.google.android.material.R.attr.colorTertiaryContainer,
             com.google.android.material.R.attr.colorOnTertiaryContainer),
-        Category("Notification behaviour", "NOTIFICATIONS", R.string.home_notifications_desc,
-            R.drawable.ic_bell, com.google.android.material.R.attr.colorSecondaryContainer,
-            com.google.android.material.R.attr.colorOnSecondaryContainer),
         Category("Live updates", "NOTIFICATIONS", R.string.home_live_desc,
             R.drawable.ic_t_navigation, com.google.android.material.R.attr.colorSecondaryContainer,
             com.google.android.material.R.attr.colorOnSecondaryContainer),
@@ -103,6 +100,8 @@ class HomeSettingsBuilder(
     private val dependencies = mapOf(
         "peek_icon_dp" to "peek_avatar",
         "peek_corner_style" to "peek_context_source",
+        "peek_lines" to "peek_text",
+        "peek_code_clear_s" to "peek_copy_code",
     )
 
     private var activeCategory: String? = null
@@ -304,11 +303,15 @@ class HomeSettingsBuilder(
 
         val definitions = Tweaks.defs.filter { it.group == name }
         addLivePreview(advancedContainer, name)
-        val card = createGroupCard()
-        val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        addSettingsRows(rows, definitions)
-        card.addView(rows)
-        advancedContainer.addView(card, rowParams(12))
+        if (name == "Notifications") {
+            renderNotificationSections(definitions)
+        } else {
+            val card = createGroupCard()
+            val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            addSettingsRows(rows, definitions)
+            card.addView(rows)
+            advancedContainer.addView(card, rowParams(12))
+        }
 
         val reset = settingLabel(
             activity.getString(R.string.home_reset_category),
@@ -323,6 +326,49 @@ class HomeSettingsBuilder(
             setOnClickListener { resetCategory(name, definitions) }
         }
         advancedContainer.addView(reset, rowParams(8))
+    }
+
+    /** Notification settings are grouped by purpose, but share the same row and card components. */
+    private fun renderNotificationSections(definitions: List<Tweaks.Def>) {
+        val sections = listOf(
+            "Visibility & content" to listOf(
+                "show_notifications", "hide_content_locked", "peek_title", "peek_text", "peek_lines",
+            ),
+            "Card layout" to listOf(
+                "peek_width", "peek_avatar", "peek_icon_dp", "peek_badge",
+                "peek_context_source", "peek_context_time", "peek_corner_style", "peek_corner_text_size",
+            ),
+            "Interactions" to listOf(
+                "peek_copy_code", "peek_code_clear_s", "peek_reply",
+            ),
+            "Timing" to listOf(
+                "peek_s", "compact_peek_s", "queued_peek_s",
+            ),
+        )
+        val byKey = definitions.associateBy { it.key }
+        sections.forEachIndexed { index, (title, keys) ->
+            val rowsForSection = keys.mapNotNull(byKey::get)
+            if (rowsForSection.isEmpty()) return@forEachIndexed
+
+            val heading = settingLabel(
+                title.uppercase(),
+                com.google.android.material.R.attr.textAppearanceLabelLarge,
+            ).apply {
+                setTextColor(themeColor(
+                    com.google.android.material.R.attr.colorOnSurfaceVariant,
+                    R.color.ios_secondary_label,
+                ))
+                letterSpacing = 0.06f
+                setPadding(dp(8), dp(if (index == 0) 4 else 12), dp(8), dp(7))
+            }
+            advancedContainer.addView(heading, rowParams(2))
+
+            val card = createGroupCard()
+            val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            addSettingsRows(rows, rowsForSection)
+            card.addView(rows)
+            advancedContainer.addView(card, rowParams(0))
+        }
     }
 
     private fun addDetailHeader(name: String) {
@@ -466,6 +512,10 @@ class HomeSettingsBuilder(
         dependencies.forEach { (child, parent) ->
             rowViews[child]?.let { setRowEnabled(it, Tweaks.b(parent)) }
         }
+        // Corner text size remains useful while either corner label is visible.
+        rowViews["peek_corner_text_size"]?.let {
+            setRowEnabled(it, Tweaks.b("peek_context_source") || Tweaks.b("peek_context_time"))
+        }
     }
 
     private fun setRowEnabled(view: View, enabled: Boolean) {
@@ -493,16 +543,11 @@ class HomeSettingsBuilder(
             setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface, R.color.ios_label))
             setOnLongClickListener { resetOne(def); true }
         }
-        val toggle = MaterialSwitch(activity).apply {
+        val toggle = android.view.LayoutInflater.from(activity)
+            .inflate(R.layout.home_settings_switch, row, false) as MaterialSwitch
+        toggle.apply {
             isChecked = Tweaks.b(def.key)
             contentDescription = def.title
-            if (def.group == "Music & media") {
-                thumbTintList = ColorStateList.valueOf(Color.WHITE)
-                trackTintList = ColorStateList(
-                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf(-android.R.attr.state_checked)),
-                    intArrayOf(0xFF34C759.toInt(), 0xFF787880.toInt()),
-                )
-            }
             setOnCheckedChangeListener { _, checked ->
                 Tweaks.put(def.key, checked)
                 updateDependencies()
@@ -510,7 +555,7 @@ class HomeSettingsBuilder(
             }
         }
         row.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(toggle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        row.addView(toggle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(56)))
         row.setOnClickListener { toggle.isChecked = !toggle.isChecked }
         row.setOnLongClickListener { resetOne(def); true }
         return row
@@ -804,6 +849,7 @@ class HomeSettingsBuilder(
             def.step >= 0.1f -> "%.1f".format(value)
             else -> "%.2f".format(value)
         }
+        if (def.key == "peek_code_clear_s" && value <= 0f) return "Never"
         return number + def.unit
     }
 

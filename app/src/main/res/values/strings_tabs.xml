@@ -6,8 +6,7 @@
     <string name="tab_advanced">Settings</string>
 
     <string name="island_page_title">Island</string>
-    <string name="island_page_subtitle">Choose what appears and how the island behaves.</string>
-    <string name="island_section_notifications">Notifications &amp; live activities</string>
+    <string name="island_page_subtitle">Manage media, device events, position and app behaviour.</string>
     <string name="island_section_device">Device events</string>
     <string name="island_section_visibility">Visibility</string>
     <string name="island_switch_title">Dynamic island</string>

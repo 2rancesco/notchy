@@ -980,10 +980,11 @@ class IslandRenderer(
                 // with the sender and first line instead of floating above them.
                 topMargin = clearance
             }
-            text.maxLines = Tweaks.f("peek_lines").toInt().coerceIn(1, 6)
+            text.maxLines = Tweaks.f("peek_lines").toInt().coerceIn(1, 4)
             title.text = p.title
+            title.visibility = if (Tweaks.b("peek_title")) View.VISIBLE else View.GONE
             text.text = p.text
-            text.visibility = if (p.text.isBlank()) View.GONE else View.VISIBLE
+            text.visibility = if (Tweaks.b("peek_text") && p.text.isNotBlank()) View.VISIBLE else View.GONE
 
             // Apple: a single activity that rotates through events beats a pile of banners.
             badge.text = listOfNotNull(

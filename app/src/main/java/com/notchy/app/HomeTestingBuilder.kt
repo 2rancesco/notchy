@@ -48,9 +48,10 @@ class HomeTestingBuilder(
     private lateinit var stopButton: MaterialButton
 
     private val tileColors = listOf(
-        0xFF0A84FF.toInt(), 0xFF00B8A9.toInt(), 0xFF30D158.toInt(),
-        0xFFBF5AF2.toInt(), 0xFFFF9F0A.toInt(), 0xFF64D2FF.toInt(),
-        0xFF5E5CE6.toInt(), 0xFFFF6B00.toInt(), 0xFF00C7BE.toInt(),
+        0xFF0A84FF.toInt(), // blue
+        0xFF00A88F.toInt(), // teal
+        0xFF8A5CF6.toInt(), // purple
+        0xFFFF9500.toInt(), // orange
     )
 
     private val groups = listOf(

@@ -345,14 +345,7 @@ class MainActivity : AppCompatActivity() {
             prefs.showMedia = checked
             binding.mediaSettingsGroup.visibility = if (checked) View.VISIBLE else View.GONE
         }
-        binding.switchMedia.thumbTintList = ColorStateList.valueOf(Color.WHITE)
-        binding.switchMedia.trackTintList = ColorStateList(
-            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf(-android.R.attr.state_checked)),
-            intArrayOf(0xFF34C759.toInt(), 0xFF787880.toInt()),
-        )
         binding.mediaSettingsGroup.visibility = if (prefs.showMedia) View.VISIBLE else View.GONE
-        bind(binding.switchNotifications, prefs.showNotifications) { prefs.showNotifications = it }
-        bind(binding.switchOngoing, prefs.showOngoing) { prefs.showOngoing = it }
         bind(binding.switchCharging, prefs.showCharging) { prefs.showCharging = it }
         bind(binding.switchRinger, prefs.showRinger) { prefs.showRinger = it }
         bind(binding.switchUnlock, prefs.showUnlock) { prefs.showUnlock = it }
@@ -366,7 +359,6 @@ class MainActivity : AppCompatActivity() {
                 prefs.showDevices = checked
             }
         }
-        bind(binding.switchHideLocked, prefs.hideContentWhenLocked) { prefs.hideContentWhenLocked = it }
         bind(binding.switchFullscreen, prefs.hideInFullscreen) { prefs.hideInFullscreen = it }
     }
 
