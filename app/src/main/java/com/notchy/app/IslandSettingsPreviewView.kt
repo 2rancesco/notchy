@@ -91,11 +91,11 @@ class IslandSettingsPreviewView(context: Context) : View(context) {
             canvas.drawRoundRect(art, 8f, 8f, paint)
             paint.shader = null
             paint.color = 0xAAFFFFFF.toInt()
-            canvas.drawCircle(art.centerX, art.centerY - 5f, 9f, paint)
+            canvas.drawCircle(art.centerX(), art.centerY() - 5f, 9f, paint)
             paint.color = 0xFFFFFFFF.toInt()
             paint.textSize = 13f
             paint.typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            canvas.drawText("M", art.centerX - 4.8f, art.centerY + 15f, paint)
+            canvas.drawText("M", art.centerX() - 4.8f, art.centerY() + 15f, paint)
         }
 
         val scale = (Tweaks.f("text_scale") / 100f).coerceIn(0.7f, 1.4f)
