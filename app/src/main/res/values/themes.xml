@@ -20,8 +20,6 @@
         <item name="colorOnTertiary">@color/notchy_on_tertiary</item>
         <item name="colorTertiaryContainer">@color/notchy_tertiary_container</item>
         <item name="colorOnTertiaryContainer">@color/notchy_on_tertiary_container</item>
-        <item name="colorBackground">@color/notchy_background</item>
-        <item name="colorOnBackground">@color/notchy_on_surface</item>
         <item name="colorSurface">@color/notchy_surface</item>
         <item name="colorOnSurface">@color/notchy_on_surface</item>
         <item name="colorSurfaceVariant">@color/notchy_surface_variant</item>
