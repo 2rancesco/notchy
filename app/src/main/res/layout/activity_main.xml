@@ -718,6 +718,7 @@
 
         <!-- Advanced controls are rendered into homepage cards using the same visual language. -->
         <TextView
+            android:id="@+id/advancedSettingsTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
@@ -726,6 +727,7 @@
             android:textAppearance="?attr/textAppearanceTitleLarge" />
 
         <TextView
+            android:id="@+id/advancedSettingsDescription"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="2dp"
