@@ -331,6 +331,24 @@ class IslandSettingsPreviewView(context: Context, category: String) : View(conte
         paint.color = Color.BLACK
         val cutout = RectF(frame.centerX() - gap / 2f, top - 4f, frame.centerX() + gap / 2f, top + h + 4f)
         canvas.drawRoundRect(cutout, h / 2f, h / 2f, paint)
+        if (categoryName == "Island size") {
+            val iconSize = (18f * Tweaks.f("compact_icon_scale") / 100f).coerceIn(12f, 27f)
+            val iconLeft = art.left + 12f
+            val iconTop = art.centerY() - iconSize / 2f
+            val iconRect = RectF(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize)
+            paint.color = ACCENT_BLUE
+            canvas.drawRoundRect(iconRect, 5f, 5f, paint)
+            drawText(canvas, "♪", iconRect.centerX() - 4f, iconRect.centerY() + 5f, Color.WHITE, 13f, true)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.8f
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.color = ACCENT_CYAN
+            val waveStart = cutout.right + 13f
+            floatArrayOf(8f, 15f, 10f, 18f, 12f).forEachIndexed { index, bar ->
+                val x = waveStart + index * 5f
+                canvas.drawLine(x, art.centerY() - bar / 2f, x, art.centerY() + bar / 2f, paint)
+            }
+        }
         drawText(canvas, "CAMERA", cutout.left + 5f, top + h + 15f, ACCENT_CYAN, 7f, true)
         val caption = if (categoryName == "Gestures") {
             val gestures = listOf(
@@ -340,7 +358,7 @@ class IslandSettingsPreviewView(context: Context, category: String) : View(conte
             ).filter { Tweaks.b(it.first) }.joinToString("  ·  ") { it.second }
             gestures.ifBlank { "No gestures enabled" }
         } else {
-            "Compact island preview"
+            if (categoryName == "Island size") "Compact media island preview" else "Compact island preview"
         }
         paint.textSize = 10f
         val captionWidth = paint.measureText(caption)
