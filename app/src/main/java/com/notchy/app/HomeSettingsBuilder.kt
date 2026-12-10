@@ -71,8 +71,8 @@ class HomeSettingsBuilder(
             R.drawable.ic_t_notification, com.google.android.material.R.attr.colorTertiaryContainer,
             com.google.android.material.R.attr.colorOnTertiaryContainer),
         Category("Notification behaviour", "NOTIFICATIONS", R.string.home_notifications_desc,
-            R.drawable.ic_bell, com.google.android.material.R.attr.colorErrorContainer,
-            com.google.android.material.R.attr.colorOnErrorContainer),
+            R.drawable.ic_bell, com.google.android.material.R.attr.colorSecondaryContainer,
+            com.google.android.material.R.attr.colorOnSecondaryContainer),
         Category("Live updates", "NOTIFICATIONS", R.string.home_live_desc,
             R.drawable.ic_t_navigation, com.google.android.material.R.attr.colorSecondaryContainer,
             com.google.android.material.R.attr.colorOnSecondaryContainer),
@@ -108,7 +108,6 @@ class HomeSettingsBuilder(
     private var activeCategory: String? = null
     private var query = ""
     private val rowViews = mutableMapOf<String, View>()
-    private var musicPreviewView: IslandSettingsPreviewView? = null
     private var settingsPreviewView: IslandSettingsPreviewView? = null
     private val rootCategoryViews = mutableMapOf<String, View>()
     private val rootGroupViews = mutableListOf<GroupViews>()
@@ -129,11 +128,10 @@ class HomeSettingsBuilder(
     fun render() {
         musicContainer.removeAllViews()
         rowViews.clear()
-        musicPreviewView = null
         settingsPreviewView = null
 
         // Player-specific settings remain beside the switch that enables the music player.
-        addLivePreview(musicContainer)
+        // The live card preview belongs exclusively to the Settings tab.
         addSettingsRows(musicContainer, Tweaks.defs.filter { it.group == "Music & media" })
         animateIn(musicContainer)
         renderSettingsPage()
@@ -305,7 +303,7 @@ class HomeSettingsBuilder(
         }
 
         val definitions = Tweaks.defs.filter { it.group == name }
-        addLivePreview(advancedContainer)
+        addLivePreview(advancedContainer, name)
         val card = createGroupCard()
         val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         addSettingsRows(rows, definitions)
@@ -404,7 +402,7 @@ class HomeSettingsBuilder(
         }
     }
 
-    private fun addLivePreview(container: LinearLayout) {
+    private fun addLivePreview(container: LinearLayout, category: String) {
         val card = createGroupCard()
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -418,8 +416,8 @@ class HomeSettingsBuilder(
             letterSpacing = 0.08f
             setPadding(dp(2), 0, dp(2), dp(8))
         }
-        val preview = IslandSettingsPreviewView(activity)
-        if (container === musicContainer) musicPreviewView = preview else settingsPreviewView = preview
+        val preview = IslandSettingsPreviewView(activity, category)
+        settingsPreviewView = preview
         content.addView(heading)
         content.addView(preview, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -430,7 +428,6 @@ class HomeSettingsBuilder(
     }
 
     private fun refreshLivePreviews() {
-        musicPreviewView?.refresh()
         settingsPreviewView?.refresh()
     }
 

@@ -872,37 +872,25 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
             }
             return
         }
-        // Apple: use a bright multicolour activity rim for music, and the configured key line
-        // for every other activity.
+        // One solid key line: the same configured style for media and every other card.
         val lineMode = Tweaks.i("keyline_mode")
         val showLine = when (lineMode) {
             1 -> content != null
             2 -> false
             3 -> true
-            else -> isNightMode() && content != null || content is IslandContent.Media
+            else -> isNightMode() && content != null
         }
         if (showLine) {
-            val mediaRim = content is IslandContent.Media && lineMode != 3
-            keyLinePaint.strokeWidth = dp(Tweaks.f("keyline_width") * if (mediaRim) 2f else 1f)
-            val configuredOpacity = Tweaks.f("keyline_opacity") * if (mediaRim) 2f else 1f
-            val strength = (alpha * configuredOpacity).toInt().coerceIn(0, 255)
-            if (mediaRim) {
-                path.computeBounds(fillBounds, true)
-                keyLinePaint.shader = LinearGradient(
-                    fillBounds.left, fillBounds.top, fillBounds.right, fillBounds.top,
-                    intArrayOf(0xFFFF4F76.toInt(), 0xFFFF8A45.toInt(), 0xFF61D8CA.toInt(), 0xFF64A8FF.toInt()),
-                    null,
-                    Shader.TileMode.CLAMP,
-                )
-                keyLinePaint.color = Color.WHITE
-                keyLinePaint.alpha = strength
+            keyLinePaint.strokeWidth = dp(Tweaks.f("keyline_width"))
+            val strength = (alpha * Tweaks.f("keyline_opacity")).toInt().coerceIn(0, 255)
+            val lineColor = if (lineMode == 3 || content == null) {
+                Tweaks.i("keyline_color")
             } else {
-                keyLinePaint.shader = null
-                val lineColor = if (lineMode == 3 || content == null) Tweaks.i("keyline_color") else renderer.accentOf(content)
-                keyLinePaint.color = ColorUtils.setAlphaComponent(lineColor, strength)
+                renderer.accentOf(content)
             }
-            canvas.drawPath(path, keyLinePaint)
             keyLinePaint.shader = null
+            keyLinePaint.color = ColorUtils.setAlphaComponent(lineColor, strength)
+            canvas.drawPath(path, keyLinePaint)
         }
     }
 
