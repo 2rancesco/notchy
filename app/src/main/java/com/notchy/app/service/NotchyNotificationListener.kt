@@ -31,7 +31,7 @@ class NotchyNotificationListener : NotificationListenerService() {
     private val alerted = HashSet<String>()
     private val iconCache = HashMap<String, Drawable?>()
     /** Elapsed wall time for active calls that don't publish their own chronometer. */
-    private val callStartedAt = HashMap<String, Long>()()
+    private val callStartedAt = HashMap<String, Long>()
 
     override fun onListenerConnected() {
         instance = this
