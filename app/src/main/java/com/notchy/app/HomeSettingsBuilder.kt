@@ -63,7 +63,7 @@ class HomeSettingsBuilder(
 
     private val sections = mutableListOf<Section>()
     private val rowViews = mutableMapOf<String, View>()
-    private val expandedGroups = mutableSetOf("Island appearance")
+    private val expandedGroups = mutableSetOf("Appearance")
     private var backupCard: View? = null
     private var searchBox: EditText? = null
     private var query = ""
@@ -75,29 +75,104 @@ class HomeSettingsBuilder(
     )
 
     private val categoryOrder = listOf(
-        "Island appearance",
-        "Size & spacing",
-        "Pop-up layout",
-        "Notifications",
-        "Live activities",
-        "Quick controls",
-        "Quick Shot",
+        "Appearance",
+        "Island size",
+        "Notification layout",
+        "Notification behaviour",
+        "Live updates",
+        "Quick actions",
+        "Camera",
         "Gestures",
-        "Animations & feedback",
-        "Timing",
+        "Motion & feedback",
+        "Display timing",
     )
 
     private val categoryDescriptions = mapOf(
-        "Island appearance" to R.string.home_appearance_desc,
-        "Size & spacing" to R.string.home_shape_desc,
-        "Pop-up layout" to R.string.home_popup_layout_desc,
-        "Notifications" to R.string.home_notifications_desc,
-        "Live activities" to R.string.home_live_desc,
-        "Quick controls" to R.string.home_controls_desc,
-        "Quick Shot" to R.string.home_quickshot_desc,
+        "Appearance" to R.string.home_appearance_desc,
+        "Island size" to R.string.home_shape_desc,
+        "Notification layout" to R.string.home_popup_layout_desc,
+        "Notification behaviour" to R.string.home_notifications_desc,
+        "Live updates" to R.string.home_live_desc,
+        "Quick actions" to R.string.home_controls_desc,
+        "Camera" to R.string.home_quickshot_desc,
         "Gestures" to R.string.home_gestures_desc,
-        "Animations & feedback" to R.string.home_animation_desc,
-        "Timing" to R.string.home_timing_desc,
+        "Motion & feedback" to R.string.home_animation_desc,
+        "Display timing" to R.string.home_timing_desc,
+    )
+
+    private val settingHelp = mapOf(
+        "island_fill_mode" to "Choose the island background: dark, tinted to the current activity, or your own colour.",
+        "island_color" to "Used only when Background style is set to Custom colour.",
+        "island_opacity" to "Lower values make the island more transparent; 100% is fully opaque.",
+        "keyline_mode" to "Choose when the thin border around the island is visible.",
+        "keyline_color" to "Used only when Border style is set to a custom colour.",
+        "keyline_width" to "Controls how thick the border looks around the island.",
+        "keyline_opacity" to "Controls how visible the border is. Lower values make it subtler.",
+        "corner_radius" to "Controls how rounded the corners of expanded cards appear.",
+        "expanded_margin" to "Adds space between the edge of an expanded card and its content.",
+        "expanded_width" to "Sets the maximum width of expanded cards on your screen.",
+        "text_scale" to "Changes the size of text shown inside the island.",
+        "text_primary" to "Choose the colour used for titles and main information.",
+        "text_secondary" to "Choose the colour used for smaller, secondary information.",
+        "compact_height_scale" to "Changes the height of the small pill around the camera.",
+        "compact_icon_scale" to "Changes the size of the icon inside the small pill.",
+        "camera_spacing" to "Adds or removes space between the camera cutout and the island content.",
+        "peek_width" to "Sets how wide notification previews can become.",
+        "peek_lines" to "Choose how many lines of a message can be shown in a preview.",
+        "peek_avatar" to "Show the sender’s photo or the app icon beside a notification.",
+        "peek_icon_dp" to "Changes the size of the sender photo or app icon.",
+        "peek_badge" to "Show a small count when several notifications arrive together.",
+        "peek_context_source" to "Show the app name and whether the preview is a message or notification.",
+        "peek_context_time" to "Show the date and time in the top-right corner of a preview.",
+        "peek_corner_style" to "Choose which information appears in the left corner of the preview.",
+        "peek_corner_text_size" to "Changes the size of the small information labels in the preview corners.",
+        "peek_copy_code" to "Show a Copy action when a notification contains a verification code.",
+        "peek_code_clear_s" to "Choose when a copied verification code is removed from the clipboard. Set 0 to keep it.",
+        "peek_reply" to "Show the reply field and suggested replies when the notification supports them.",
+        "peek_s" to "How long a full notification preview stays visible.",
+        "compact_peek_s" to "How long a compact notification preview stays visible.",
+        "queued_peek_s" to "Minimum time each preview gets when several notifications arrive together.",
+        "show_downloads" to "Show download progress and the estimated time left when Android provides it.",
+        "battery_full_alert" to "Show a brief alert when the battery finishes charging.",
+        "low_battery_level" to "Show the first low-battery warning at this battery percentage.",
+        "media_artwork" to "Show the album or track artwork in the expanded music card.",
+        "media_progress" to "Show the playback progress bar and elapsed track time.",
+        "media_grace" to "Keep the last track visible briefly after playback is paused.",
+        "ctl_torch" to "Show the flashlight shortcut in quick actions.",
+        "ctl_quickshot" to "Show the camera shortcut in quick actions.",
+        "ctl_screenshot" to "Show the screenshot shortcut in quick actions.",
+        "ctl_lock" to "Show the screen-lock shortcut in quick actions.",
+        "controls_s" to "Close the quick-actions panel automatically after this time.",
+        "qs_delay" to "Wait this long before taking a photo. Set 0 for no countdown.",
+        "qs_sound" to "Play the camera shutter sound when a photo is taken.",
+        "qs_front" to "Use the front-facing camera instead of the rear camera.",
+        "qs_quality" to "Higher values create larger JPEG files with less compression.",
+        "qs_warmup" to "Give the camera more time to focus and adjust exposure before the photo.",
+        "qs_max_mp" to "Limit the maximum photo resolution to help control file size.",
+        "qs_folder" to "Choose the folder name used when saving Quick Shot photos.",
+        "anim_speed" to "Higher values make the island expand and collapse faster.",
+        "anim_bounce" to "Controls how springy the island feels when it expands.",
+        "animate_ringer" to "Animate the icon when Ring mode is activated.",
+        "animate_vibrate" to "Animate the icon when Vibrate mode is activated.",
+        "animate_silent" to "Animate the icon when Silent mode is activated.",
+        "animate_unlock" to "Play the lock animation when the phone is unlocked.",
+        "status_anim_speed" to "Changes the speed of ringer and unlock animations.",
+        "haptics" to "Use a small vibration when you interact with the island.",
+        "autocollapse_s" to "How long an expanded card stays open before it closes.",
+        "alert_s" to "How long an incoming live-activity alert stays expanded.",
+        "device_s" to "How long a connected-headphones alert stays visible.",
+        "charging_s" to "How long the charging alert stays visible.",
+        "status_s" to "How long Ring, Vibrate and Silent changes stay visible.",
+        "unlock_s" to "How long the unlock animation lasts.",
+        "battery_alert_s" to "How long a low-battery warning stays visible.",
+        "gesture_tap" to "Open the app that sent the current island event when you tap it.",
+        "gesture_long_press" to "Expand the current island card when you touch and hold it.",
+        "gesture_double_tap" to "Open quick actions when you double tap the island.",
+        "gesture_swipe_up" to "Dismiss a preview or collapse an expanded card with an upward swipe.",
+        "gesture_swipe_down" to "Expand the island with a downward swipe.",
+        "gesture_media_swipe" to "Move to the previous or next track with a sideways swipe.",
+        "gesture_idle_controls" to "Open quick actions by holding or double-tapping an empty island.",
+        "gesture_idle_shade" to "Open Android notifications by swiping down on an empty island."
     )
 
     fun render() {
@@ -114,11 +189,11 @@ class HomeSettingsBuilder(
         )
 
         // Media-specific options stay immediately beneath the switch that enables the player.
-        addSettingsRows(musicContainer, Tweaks.defs.filter { it.group == "Music player" })
+        addSettingsRows(musicContainer, Tweaks.defs.filter { it.group == "Music & media" })
 
         // Existing homepage controls own position, app visibility and the master feature switches.
         val settingsByGroup = Tweaks.defs
-            .filter { it.group != "Position & size" && it.group != "Music player" }
+            .filter { it.group != "Position & size" && it.group != "Music & media" }
             .groupBy { it.group }
 
         // Any group missing from the list above still shows up at the end instead of vanishing.
@@ -140,6 +215,14 @@ class HomeSettingsBuilder(
             setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            setPadding(dp(18), dp(14), dp(18), dp(14))
+            setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface, R.color.ios_label))
+            setHintTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, R.color.ios_secondary_label))
+            background = GradientDrawable().apply {
+                setColor(themeColor(com.google.android.material.R.attr.colorSurfaceContainerHigh, R.color.ios_fill))
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), themeColor(com.google.android.material.R.attr.colorOutlineVariant, R.color.ios_secondary_label))
+            }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -278,7 +361,7 @@ class HomeSettingsBuilder(
             }
             if (container.childCount > before) {
                 val row = container.getChildAt(container.childCount - 1)
-                row.tag = def.title.lowercase()
+                row.tag = (def.title + " " + settingHelp[def.key].orEmpty()).lowercase()
                 rowViews[def.key] = row
             }
         }
