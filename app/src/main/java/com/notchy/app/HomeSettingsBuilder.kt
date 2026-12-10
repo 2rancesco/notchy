@@ -410,6 +410,24 @@ class HomeSettingsBuilder(
         updateDependencies()
     }
 
+    private fun updateDependencies() {
+        dependencies.forEach { (child, parent) ->
+            rowViews[child]?.let { setRowEnabled(it, Tweaks.b(parent)) }
+        }
+    }
+
+    private fun setRowEnabled(view: View, enabled: Boolean) {
+        view.alpha = if (enabled) 1f else 0.4f
+        setEnabledDeep(view, enabled)
+    }
+
+    private fun setEnabledDeep(view: View, enabled: Boolean) {
+        view.isEnabled = enabled
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) setEnabledDeep(view.getChildAt(index), enabled)
+        }
+    }
+
     private fun createSwitchRow(def: Tweaks.Def): View {
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
