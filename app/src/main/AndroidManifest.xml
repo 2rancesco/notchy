@@ -3,6 +3,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- Earbuds pop-up: device name and battery level (optional, asked for in settings). -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
@@ -32,6 +33,10 @@
 
         <receiver
             android:name=".TestInteractionReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".IslandToolsReceiver"
             android:exported="false" />
 
         <activity

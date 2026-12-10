@@ -242,6 +242,8 @@ class IslandSettingsPreviewView(context: Context, category: String) : View(conte
             Triple("ctl_quickshot", "Quick photo", "◎"),
             Triple("ctl_screenshot", "Screenshot", "▣"),
             Triple("ctl_lock", "Lock", "⌑"),
+            Triple("ctl_timer", "Timer", "◷"),
+            Triple("ctl_stopwatch", "Stopwatch", "◴"),
         )
         val active = actions.filter { Tweaks.b(it.first) }
         val count = active.size.coerceAtLeast(1)

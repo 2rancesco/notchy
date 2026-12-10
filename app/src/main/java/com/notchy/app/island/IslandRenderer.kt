@@ -1106,6 +1106,8 @@ class IslandRenderer(
             IslandContent.Controls.Action.QUICKSHOT to Triple(R.id.dnd, R.drawable.ic_camera, R.string.control_quickshot),
             IslandContent.Controls.Action.SCREENSHOT to Triple(R.id.screenshot, R.drawable.ic_screenshot, R.string.control_screenshot),
             IslandContent.Controls.Action.LOCK to Triple(R.id.lock, R.drawable.ic_lock, R.string.control_lock),
+            IslandContent.Controls.Action.TIMER to Triple(R.id.timer, R.drawable.ic_timer, R.string.control_timer),
+            IslandContent.Controls.Action.STOPWATCH to Triple(R.id.stopwatch, R.drawable.ic_stopwatch, R.string.control_stopwatch),
         ).mapValues { (action, spec) ->
             val (id, iconRes, label) = spec
             root.findViewById<View>(id).apply {
@@ -1122,6 +1124,7 @@ class IslandRenderer(
         private val dropHint: View = root.findViewById(R.id.dropHint)
         private val shelfRow: View = root.findViewById(R.id.shelfRow)
         private val shelfItems: LinearLayout = root.findViewById(R.id.shelfItems)
+        private val toolsRow: View = root.findViewById(R.id.toolsRow)
 
         init {
             root.findViewById<View>(R.id.shelfClear).setOnClickListener { callbacks.onShelfClear() }
@@ -1131,11 +1134,14 @@ class IslandRenderer(
             root.setPadding(0, cameraClearance(g, c), 0, 0)
             dropHint.visibility = if (c.dropTarget) View.VISIBLE else View.GONE
             shelfRow.visibility = if (c.shelf.isEmpty()) View.GONE else View.VISIBLE
+            toolsRow.visibility = if (Tweaks.b("ctl_timer") || Tweaks.b("ctl_stopwatch")) View.VISIBLE else View.GONE
             bindShelf(c.shelf)
             style(IslandContent.Controls.Action.TORCH, active = c.torchOn, activeColor = TORCH_YELLOW)
             style(IslandContent.Controls.Action.QUICKSHOT, active = false, activeColor = 0)
             style(IslandContent.Controls.Action.SCREENSHOT, active = false, activeColor = 0)
             style(IslandContent.Controls.Action.LOCK, active = false, activeColor = 0)
+            style(IslandContent.Controls.Action.TIMER, active = false, activeColor = 0)
+            style(IslandContent.Controls.Action.STOPWATCH, active = false, activeColor = 0)
             buttons.getValue(IslandContent.Controls.Action.TORCH).visibility =
                 if (c.torchAvailable && Tweaks.b("ctl_torch")) View.VISIBLE else View.GONE
             buttons.getValue(IslandContent.Controls.Action.QUICKSHOT).visibility =
@@ -1144,6 +1150,10 @@ class IslandRenderer(
                 if (Tweaks.b("ctl_screenshot")) View.VISIBLE else View.GONE
             buttons.getValue(IslandContent.Controls.Action.LOCK).visibility =
                 if (Tweaks.b("ctl_lock")) View.VISIBLE else View.GONE
+            buttons.getValue(IslandContent.Controls.Action.TIMER).visibility =
+                if (Tweaks.b("ctl_timer")) View.VISIBLE else View.GONE
+            buttons.getValue(IslandContent.Controls.Action.STOPWATCH).visibility =
+                if (Tweaks.b("ctl_stopwatch")) View.VISIBLE else View.GONE
             return root
         }
 

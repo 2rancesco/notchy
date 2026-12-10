@@ -236,4 +236,23 @@
     <string name="update_signature_mismatch">This APK uses a different signing key from the installed app, so Android cannot update it in place. A one-time reinstall using the permanent release-signed build is needed; future updates can then install here.</string>
     <string name="update_error">Update failed: %1$s</string>
     <string name="home_search_hint">Search settings</string>
+
+    <string name="control_timer">Timer</string>
+    <string name="control_stopwatch">Stopwatch</string>
+    <string name="timer_title">Timer</string>
+    <string name="timer_countdown">Countdown</string>
+    <string name="timer_finished">Timer finished</string>
+    <string name="timer_finished_text">Your timer is complete.</string>
+    <string name="timer_add_minute">+1 min</string>
+    <string name="stopwatch_title">Stopwatch</string>
+    <string name="stopwatch_running">Running</string>
+    <string name="stopwatch_lap">Lap</string>
+    <string name="stopwatch_reset">Reset</string>
+    <string name="stopwatch_lap_summary">Lap %1$d · Last lap %2$s</string>
+    <string name="tool_paused">Paused</string>
+    <string name="tool_pause">Pause</string>
+    <string name="tool_resume">Resume</string>
+    <string name="tool_cancel">Cancel</string>
+    <string name="tool_dismiss">Dismiss</string>
+    <string name="tool_repeat">Repeat</string>
 </resources>

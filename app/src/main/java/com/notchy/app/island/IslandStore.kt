@@ -37,6 +37,8 @@ object IslandStore {
         val alertKey: String? = null,
         /** Notification peeks waiting behind the one showing. */
         val queuedPeeks: Int = 0,
+        /** Activities beyond the main island and companion bubble. */
+        val hiddenActivities: Int = 0,
     )
 
     fun interface Listener {
@@ -68,6 +70,8 @@ object IslandStore {
     private var testMediaPinned = false
     private var mediaPausedAt = 0L
     private val ongoing = LinkedHashMap<String, IslandContent.Ongoing>()
+    /** The user's preferred activity remains primary while it is still running. */
+    private var preferredActivityKey: String? = null
 
     private data class Transient(val content: IslandContent, val durationMs: Long)
 
@@ -118,8 +122,12 @@ object IslandStore {
     // --- Activities --------------------------------------------------------------------------
 
     fun setMedia(content: IslandContent.Media?) {
-        val wasPlaying = media?.isPlaying == true
-        if (content != null && !content.isPlaying && (wasPlaying || media?.key != content.key)) {
+        val previous = media
+        val wasPlaying = previous?.isPlaying == true
+        if (content?.isPlaying == true && (previous?.key != content.key || !wasPlaying)) {
+            preferredActivityKey = null
+        }
+        if (content != null && !content.isPlaying && (wasPlaying || previous?.key != content.key)) {
             mediaPausedAt = SystemClock.elapsedRealtime()
         }
         media = content
@@ -127,10 +135,22 @@ object IslandStore {
     }
 
     fun putOngoing(content: IslandContent.Ongoing) {
-        // Re-insert so the most recently updated activity sorts last (= highest priority).
-        ongoing.remove(content.notificationKey)
+        // Preserve insertion order on ordinary progress updates. Notifications are often
+        // reposted every second; moving them would make the companion bubble flicker.
+        val isNew = content.notificationKey !in ongoing
         ongoing[content.notificationKey] = content
+        // A newly arriving call is urgent and takes the main position.
+        if (isNew) preferredActivityKey = null
         publish()
+    }
+
+    /** Makes an active item primary. The island can then cycle through the complete stack. */
+    fun promoteActivity(key: String): Boolean {
+        val exists = media?.key == key || ongoing.values.any { it.key == key }
+        if (!exists) return false
+        preferredActivityKey = key
+        publish()
+        return true
     }
 
     /**
@@ -168,7 +188,8 @@ object IslandStore {
     }
 
     fun clearNotifications() {
-        ongoing.clear()
+        // Notification listener disconnects must not erase Notchy's own timer tools.
+        ongoing.keys.filterNot { it.startsWith("local-tool-") }.forEach(ongoing::remove)
         transientQueue.removeAll { it.content is IslandContent.Peek }
         if (currentTransient is IslandContent.Peek) advanceTransient() else publish()
     }
@@ -434,7 +455,12 @@ object IslandStore {
         } else {
             buildList {
                 if (realMedia?.isPlaying == true) add(realMedia)
-                if (enabled.ongoing) addAll(ongoing.values.reversed().filter { it.packageName !in blocked })
+                addAll(
+                    ongoing.values.reversed().filter {
+                        it.packageName !in blocked &&
+                            (enabled.ongoing || it.notificationKey.startsWith("local-tool-"))
+                    },
+                )
                 if (realMedia != null && !realMedia.isPlaying) {
                     val left = mediaPausedAt + PAUSED_MEDIA_GRACE_MS - SystemClock.elapsedRealtime()
                     if (left > 0) {
@@ -443,17 +469,32 @@ object IslandStore {
                         add(realMedia)
                     }
                 }
-            }.sortedBy { if (it.packageName in enabled.priority) 0 else 1 } // Stable: keeps order otherwise.
+            }.sortedBy {
+                when {
+                    (it as? IslandContent.Ongoing)?.isCall == true -> 0
+                    it.packageName in enabled.priority -> 1
+                    else -> 2
+                }
+            }
+        }
+
+        val preferredIndex = activities.indexOfFirst { it.key == preferredActivityKey }
+        if (preferredIndex < 0) preferredActivityKey = null
+        val ordered = if (preferredIndex > 0) {
+            activities.drop(preferredIndex) + activities.take(preferredIndex)
+        } else {
+            activities
         }
 
         val queuedPeeks = transientQueue.count { it.content is IslandContent.Peek }
-        val underlying = activities.firstOrNull()
+        val underlying = ordered.firstOrNull()
         testTransient?.let { test ->
             return Snapshot(
                 primary = test,
                 secondary = underlying?.takeIf { it.key != test.key },
                 alertKey = testExpandedKey?.takeIf { it == test.key },
                 queuedPeeks = queuedPeeks,
+                hiddenActivities = (ordered.size - 1).coerceAtLeast(0),
             )
         }
         val transient = currentTransient
@@ -462,14 +503,20 @@ object IslandStore {
                 primary = transient,
                 secondary = underlying?.takeIf { it.key != transient.key },
                 queuedPeeks = queuedPeeks,
+                hiddenActivities = (ordered.size - 1).coerceAtLeast(0),
             )
         }
-        val primary = activities.getOrNull(0)
-        val secondary = activities.getOrNull(1)
+        val primary = ordered.getOrNull(0)
+        val secondary = ordered.getOrNull(1)
         val alert = alertKey?.takeIf { it == primary?.key || it == secondary?.key }
-        val effectiveAlert = testMedia?.key?.takeIf { it == primary?.key }
-            ?: alert
-        return Snapshot(primary, secondary, effectiveAlert)
+        val effectiveAlert = testMedia?.key?.takeIf { it == primary?.key } ?: alert
+        return Snapshot(
+            primary = primary,
+            secondary = secondary,
+            alertKey = effectiveAlert,
+            queuedPeeks = queuedPeeks,
+            hiddenActivities = (ordered.size - 2).coerceAtLeast(0),
+        )
     }
 
     private fun publish() {

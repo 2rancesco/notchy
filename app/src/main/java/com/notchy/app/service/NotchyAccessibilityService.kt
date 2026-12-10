@@ -40,6 +40,7 @@ import android.view.inputmethod.InputMethodManager
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import com.notchy.app.Prefs
+import com.notchy.app.IslandTools
 import com.notchy.app.QuickShotActivity
 import com.notchy.app.R
 import com.notchy.app.island.IslandContent
@@ -192,6 +193,7 @@ class NotchyAccessibilityService : AccessibilityService(), IslandView.Host {
         updateStatusBarVisibility()
 
         IslandStore.addListener(storeListener)
+        IslandTools.restore(this)
         prefs.registerListener(prefsListener)
         registerSystemReceiver()
         runCatching { getSystemService(CameraManager::class.java).registerTorchCallback(torchCallback, handler) }
@@ -383,6 +385,17 @@ class NotchyAccessibilityService : AccessibilityService(), IslandView.Host {
             IslandContent.Controls.Action.LOCK -> {
                 IslandStore.dismissTransient()
                 performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+            }
+
+            IslandContent.Controls.Action.TIMER -> {
+                IslandStore.dismissTransient()
+                val minutes = Tweaks.f("timer_default_min").coerceAtLeast(1f)
+                IslandTools.startTimer(this, (minutes * 60_000f).toLong())
+            }
+
+            IslandContent.Controls.Action.STOPWATCH -> {
+                IslandStore.dismissTransient()
+                IslandTools.startStopwatch(this)
             }
         }
     }

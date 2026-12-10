@@ -110,6 +110,9 @@ object Tweaks {
         sw("ctl_quickshot", CONTROLS, "Quick photo", true),
         sw("ctl_screenshot", CONTROLS, "Screenshot", true),
         sw("ctl_lock", CONTROLS, "Lock screen", true),
+        sw("ctl_timer", CONTROLS, "Timer", true),
+        sw("ctl_stopwatch", CONTROLS, "Stopwatch", true),
+        sl("timer_default_min", CONTROLS, "Default timer duration", 5f, 1f, 120f, 1f, " min"),
         sl("controls_s", CONTROLS, "Close controls after", 6f, 2f, 20f, 1f, " s"),
 
         // --- Quick shot ---

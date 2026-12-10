@@ -136,7 +136,7 @@ sealed interface IslandContent {
         /** Opened because something is being dragged: the island is a drop target. */
         val dropTarget: Boolean = false,
     ) : IslandContent {
-        enum class Action { TORCH, QUICKSHOT, SCREENSHOT, LOCK }
+        enum class Action { TORCH, QUICKSHOT, SCREENSHOT, LOCK, TIMER, STOPWATCH }
 
         override val key get() = "controls"
         override val packageName: String? get() = null

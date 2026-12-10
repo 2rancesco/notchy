@@ -29,6 +29,23 @@
             layout="@layout/island_control" />
     </LinearLayout>
 
+    <LinearLayout
+        android:id="@+id/toolsRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <include
+            android:id="@+id/timer"
+            layout="@layout/island_control" />
+
+        <include
+            android:id="@+id/stopwatch"
+            layout="@layout/island_control" />
+    </LinearLayout>
+
     <!-- Shown while something is dragged over the island. -->
     <TextView
         android:id="@+id/dropHint"

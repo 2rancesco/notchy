@@ -14,6 +14,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.view.GestureDetector
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -23,6 +24,7 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
+import android.graphics.drawable.GradientDrawable
 import androidx.core.graphics.ColorUtils
 import com.notchy.app.shelf.Shelf
 import androidx.dynamicanimation.animation.DynamicAnimation
@@ -150,6 +152,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     private var geometry: NotchGeometry? = null
     private var primary: IslandContent? = null
     private var secondary: IslandContent? = null
+    private var hiddenActivities = 0
     private var alertKey: String? = null
     private var mode = Mode.HIDDEN
     private var arrangement: Arrangement? = null
@@ -251,7 +254,15 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     private val bubbleDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
         override fun onSingleTapUp(e: MotionEvent): Boolean {
-            secondary?.let(::open)
+            val next = secondary ?: return true
+            performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            expandedKey = null
+            removeCallbacks(autoCollapse)
+            if (IslandStore.promoteActivity(next.key)) {
+                refresh()
+            } else {
+                open(next)
+            }
             return true
         }
 
@@ -342,6 +353,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         if (primaryChanged && renderer.isComposing) renderer.cancelCompose()
         primary = snapshot.primary
         secondary = snapshot.secondary
+        hiddenActivities = snapshot.hiddenActivities
         alertKey = snapshot.alertKey
         renderer.queuedPeeks = snapshot.queuedPeeks
         rebind()
@@ -362,7 +374,64 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         leadingSlot.show(compact.leading)
         // With a second activity, the first uses the minimal presentation: leading side only.
         trailingSlot.show(if (secondary != null) null else compact.trailing)
-        secondary?.let { bubbleSlot.show(renderer.bindMinimal(it, g)) }
+        val bubbleContent = secondary?.let { renderer.bindMinimal(it, g) }
+        bubbleSlot.showBubble(bubbleContent, secondary, hiddenActivities)
+    }
+
+    /** Wraps the companion activity and adds +N when more activities are waiting behind it. */
+    private fun FrameLayout.showBubble(child: View?, content: IslandContent?, hidden: Int) {
+        removeAllViews()
+        if (child == null || content == null) {
+            contentDescription = null
+            return
+        }
+        val originalParams = child.layoutParams
+        val childWidth = originalParams?.width ?: ViewGroup.LayoutParams.WRAP_CONTENT
+        val childHeight = originalParams?.height ?: ViewGroup.LayoutParams.WRAP_CONTENT
+        (child.parent as? ViewGroup)?.removeView(child)
+        val wrapper = FrameLayout(context).apply {
+            clipChildren = false
+            clipToPadding = false
+        }
+        wrapper.addView(child, FrameLayout.LayoutParams(childWidth, childHeight, Gravity.CENTER))
+        if (hidden > 0) {
+            val badge = TextView(context).apply {
+                text = "+$hidden"
+                setTextColor(Color.WHITE)
+                textSize = 8f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                minWidth = dp(18f).toInt()
+                setPadding(dp(4f).toInt(), 0, dp(4f).toInt(), 0)
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(9f)
+                    setColor(0xFF0A84FF.toInt())
+                }
+                elevation = dp(3f)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            wrapper.addView(
+                badge,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(17f).toInt(), Gravity.TOP or Gravity.END).apply {
+                    topMargin = dp(1f).toInt()
+                    marginEnd = dp(1f).toInt()
+                },
+            )
+        }
+        addView(wrapper, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val name = when (content) {
+            is IslandContent.Media -> content.title
+            is IslandContent.Ongoing -> content.title
+            is IslandContent.Device -> content.name
+            is IslandContent.Peek -> content.title
+            is IslandContent.Charging -> "Charging"
+            is IslandContent.Status -> content.text.ifBlank { content.kind.name.lowercase() }
+            else -> "Activity"
+        }
+        val more = if (hidden > 0) {
+            ", plus " + hidden + " more active " + (if (hidden == 1) "activity" else "activities")
+        } else ""
+        contentDescription = "Switch to " + name + more + ". Touch and hold to expand."
     }
 
     private fun FrameLayout.show(child: View?) {
