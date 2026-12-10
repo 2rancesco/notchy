@@ -83,7 +83,7 @@ object Tweaks {
         sl("peek_lines", LAYOUT, "Message lines", 1f, 1f, 4f, 1f),
         sw("peek_avatar", LAYOUT, "Show profile or app icon", true),
         sl("peek_icon_dp", LAYOUT, "Icon size", 34f, 20f, 56f, 2f, " dp"),
-        sw("peek_badge", LAYOUT, "Show \"3 new\" / \"+2 more\" badge", true),
+        sw("peek_badge", LAYOUT, "Show notification count", true),
         sw("peek_context_source", LAYOUT, "Show app name and notification type", true),
         sw("peek_context_time", LAYOUT, "Show date and time", true),
         ch("peek_corner_style", LAYOUT, "Information in left corner", 1, listOf("App name", "App + notification type", "Notification type only")),
@@ -97,7 +97,7 @@ object Tweaks {
 
         // --- Live activities ---
         sw("show_downloads", LIVE, "Show download progress", false),
-        sw("battery_full_alert", LIVE, "Show \"Battery charged\" when charging reaches 100%", true),
+        sw("battery_full_alert", LIVE, "Show fully charged alert", true),
         sl("low_battery_level", LIVE, "Low battery warning threshold", 20f, 15f, 40f, 5f, "%"),
 
         // --- Music player ---
