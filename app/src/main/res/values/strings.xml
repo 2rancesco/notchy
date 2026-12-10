@@ -100,7 +100,7 @@
     <string name="home_animation_desc">Control animation speed, motion and vibration feedback.</string>
     <string name="home_timing_desc">Set how long each type of island card stays on screen.</string>
     <string name="advanced_settings_title">Settings</string>
-    <string name="advanced_settings_desc">Change how the island looks and behaves. Each section explains what its controls do. You can search for a setting or restore a single option to its default by touching and holding its name.</string>
+    <string name="advanced_settings_desc">Browse categories to personalise how your island looks and works.</string>
     <string name="test_message_title">Marco</string>
     <string name="test_message_text">Hey! Are we still on for tonight? 🍕</string>
     <string name="test_notification_title">Delivery update</string>
