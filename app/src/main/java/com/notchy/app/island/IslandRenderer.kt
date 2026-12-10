@@ -1,10 +1,15 @@
 package com.notchy.app.island
 
 import com.notchy.app.Tweaks
+import android.animation.ValueAnimator
 import android.app.PendingIntent
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Typeface
@@ -15,6 +20,7 @@ import android.text.TextUtils
 import android.util.LruCache
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -97,6 +103,8 @@ class IslandRenderer(
     private val compactDot = View(context)
     private val statusIcon = logoView()
     private val statusText = boldText()
+    private val chargingConnect = ChargingConnectView(context)
+    private var chargingAnimationKey: String? = null
     private var unlockAnimated = false
     private var ringerAnimated = false
     private var statusAnimationKey: String? = null
@@ -166,6 +174,7 @@ class IslandRenderer(
         listOf(compactText, compactChrono, statusText).forEach {
             it.setTextSize(TypedValue.COMPLEX_UNIT_PX, compactTextSize)
         }
+        if (content !is IslandContent.Charging) chargingAnimationKey = null
         if (content is IslandContent.Status) {
             if (statusAnimationKey != content.key) {
                 statusIcon.animate().cancel()
@@ -185,6 +194,7 @@ class IslandRenderer(
 
         return when (content) {
             is IslandContent.Media -> {
+                chargingAnimationKey = null
                 compactWave.color = accentFor(content.art)
                 compactWave.playing = content.isPlaying
                 if (Tweaks.b("media_artwork") && content.art != null) {
@@ -207,14 +217,24 @@ class IslandRenderer(
                 val accent = readableAccent(content.accentColor)
                 if (content.isCall) {
                     compactLogo.setImageResource(R.drawable.ic_call)
-                    compactLogo.imageTintList = ColorStateList.valueOf(if (content.isIncomingCall) CALL_GREEN else Color.WHITE)
+                    compactLogo.imageTintList = ColorStateList.valueOf(CALL_GREEN)
                 } else {
                     compactLogo.showLogo(content.logo, accent, content.logoTinted)
                 }
                 val trailing = when {
+                    content.isCall && content.isIncomingCall -> {
+                        compactText.setFittableText("CALL")
+                        compactText.setTextColor(CALL_GREEN)
+                        compactText.sized(WRAP, WRAP, TRAILING)
+                    }
+                    content.isCall && content.chronometerBase != null -> {
+                        compactChrono.bindTimer(content)
+                        compactChrono.setTextColor(CALL_GREEN)
+                        compactChrono.sized(WRAP, WRAP, TRAILING)
+                    }
                     content.isCall -> {
-                        compactText.setFittableText(if (content.isIncomingCall) "CALL" else "IN CALL")
-                        compactText.setTextColor(if (content.isIncomingCall) CALL_GREEN else Color.WHITE)
+                        compactText.setFittableText("IN CALL")
+                        compactText.setTextColor(CALL_GREEN)
                         compactText.sized(WRAP, WRAP, TRAILING)
                     }
                     content.chronometerBase != null -> {
@@ -292,11 +312,13 @@ class IslandRenderer(
             }
 
             is IslandContent.Charging -> {
-                compactLogo.setImageResource(R.drawable.ic_bolt)
-                compactLogo.imageTintList = ColorStateList.valueOf(CHARGING_GREEN)
+                if (chargingAnimationKey != content.key) {
+                    chargingAnimationKey = content.key
+                    chargingConnect.playConnect()
+                }
                 compactText.setFittableText(context.getString(R.string.percent, content.level))
                 compactText.setTextColor(CHARGING_GREEN)
-                Compact(compactLogo.sized(icon, icon, LEADING), compactText.sized(WRAP, WRAP, TRAILING))
+                Compact(chargingConnect.sized(icon, icon, LEADING), compactText.sized(WRAP, WRAP, TRAILING))
             }
 
             else -> Compact(null, null)
@@ -487,6 +509,7 @@ class IslandRenderer(
         private val playPause: ImageButton = root.findViewById(R.id.playPause)
         private val previous: ImageButton = root.findViewById(R.id.previous)
         private val next: ImageButton = root.findViewById(R.id.next)
+        private val outputDevice: ImageView = root.findViewById(R.id.outputDevice)
         private val wave = WaveformView(context)
         private var bound: IslandContent.Media? = null
         private var dragging = false
@@ -572,13 +595,15 @@ class IslandRenderer(
             }
             if (trackChanged && root.isShown) textColumn.replaceContent(showTrack) else showTrack()
 
-            wave.color = accent
+            wave.color = Color.WHITE
             wave.playing = m.isPlaying
             waveformSlot.visibility = if (m.isPlaying) View.VISIBLE else View.INVISIBLE
             playPause.setImageResource(if (m.isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
             playPause.contentDescription = if (m.isPlaying) "Pause" else "Play"
             previous.contentDescription = "Previous track"
             next.contentDescription = "Next track"
+            outputDevice.visibility = if (m.hasExternalOutput) View.VISIBLE else View.GONE
+            outputDevice.contentDescription = if (m.hasExternalOutput) "Audio output connected" else null
             next.isEnabled = m.canSkipNext
             next.alpha = if (m.canSkipNext) 1f else 0.4f
             previous.isEnabled = m.canSkipPrevious
@@ -620,6 +645,83 @@ class IslandRenderer(
         private fun showTimes(positionMs: Long, durationMs: Long) {
             elapsed.text = formatTime(positionMs)
             remaining.text = "-" + formatTime((durationMs - positionMs).coerceAtLeast(0L))
+        }
+    }
+
+    /** One-shot cable-to-phone connection animation used by charging alerts. */
+    private inner class ChargingConnectView(context: Context) : View(context) {
+        private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private val phone = RectF()
+        private val plug = RectF()
+        private val bolt = Path()
+        private var progress = 0f
+        private var animator: ValueAnimator? = null
+
+        fun playConnect() {
+            animator?.cancel()
+            progress = 0f
+            animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 720L
+                interpolator = AccelerateDecelerateInterpolator()
+                addUpdateListener {
+                    progress = it.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val u = min(width, height).toFloat().coerceAtLeast(1f)
+            val left = (width - u) / 2f
+            val top = (height - u) / 2f
+            val save = canvas.save()
+            canvas.translate(left, top)
+            canvas.scale(u / 28f, u / 28f)
+
+            stroke.color = Color.WHITE
+            stroke.strokeWidth = 1.8f
+            phone.set(7f, 1.5f, 21f, 24.5f)
+            canvas.drawRoundRect(phone, 3f, 3f, stroke)
+            stroke.strokeWidth = 1.4f
+            canvas.drawRoundRect(11.5f, 3.8f, 16.5f, 4.7f, 0.7f, 0.7f, stroke)
+
+            val plugTop = 27.5f - progress * 5.2f
+            stroke.strokeWidth = 1.8f
+            canvas.drawLine(14f, 31f, 14f, plugTop + 1.4f, stroke)
+            plug.set(10.2f, plugTop - 1.4f, 17.8f, plugTop + 2.2f)
+            fill.color = Color.WHITE
+            canvas.drawRoundRect(plug, 1.2f, 1.2f, fill)
+            stroke.strokeWidth = 1.2f
+            canvas.drawLine(12f, plugTop - 1.4f, 12f, plugTop - 3.4f, stroke)
+            canvas.drawLine(16f, plugTop - 1.4f, 16f, plugTop - 3.4f, stroke)
+
+            if (progress > 0.48f) {
+                val alpha = ((progress - 0.48f) / 0.52f * 255f).toInt().coerceIn(0, 255)
+                fill.color = ColorUtils.setAlphaComponent(CHARGING_GREEN, alpha)
+                bolt.reset()
+                bolt.moveTo(15.7f, 8f)
+                bolt.lineTo(11.8f, 14.8f)
+                bolt.lineTo(14.1f, 14.8f)
+                bolt.lineTo(12.7f, 20.5f)
+                bolt.lineTo(17.2f, 12.7f)
+                bolt.lineTo(14.8f, 12.7f)
+                bolt.close()
+                canvas.drawPath(bolt, fill)
+            }
+            canvas.restoreToCount(save)
+        }
+
+        override fun onDetachedFromWindow() {
+            animator?.cancel()
+            animator = null
+            super.onDetachedFromWindow()
         }
     }
 

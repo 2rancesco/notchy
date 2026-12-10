@@ -1,6 +1,10 @@
 package com.notchy.app.service
 
 import android.content.ComponentName
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Build
 import android.graphics.Bitmap
 import android.content.Context
 import android.media.MediaMetadata
@@ -20,7 +24,12 @@ import com.notchy.app.island.IslandStore
 class MediaTracker(context: Context, private val listener: ComponentName) {
 
     private val sessionManager = context.getSystemService(MediaSessionManager::class.java)
+    private val audioManager = context.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
+    private val audioDeviceCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = publish()
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = publish()
+    }
     private val tracked = LinkedHashMap<MediaSession.Token, Tracked>()
 
     /** The session last shown, kept while nothing else is playing so it doesn't flip around. */
@@ -49,6 +58,7 @@ class MediaTracker(context: Context, private val listener: ComponentName) {
 
     fun start() {
         try {
+            audioManager.registerAudioDeviceCallback(audioDeviceCallback, handler)
             sessionManager.addOnActiveSessionsChangedListener(sessionsListener, listener, handler)
             sync(sessionManager.getActiveSessions(listener))
         } catch (_: SecurityException) {
@@ -60,6 +70,7 @@ class MediaTracker(context: Context, private val listener: ComponentName) {
         handler.removeCallbacks(publishDeferredPause)
         published = null
         sessionManager.removeOnActiveSessionsChangedListener(sessionsListener)
+        audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
         tracked.values.forEach { it.controller.unregisterCallback(it) }
         tracked.clear()
         IslandStore.setMedia(null)
@@ -163,7 +174,28 @@ class MediaTracker(context: Context, private val listener: ComponentName) {
             canSkipPrevious = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
             canSeek = actions and PlaybackState.ACTION_SEEK_TO != 0L,
             controller = this,
+            hasExternalOutput = hasExternalAudioOutput(),
         )
+    }
+
+    /**
+     * A route glyph is only shown for a connected headset or external output. The built-in
+     * speaker intentionally leaves that corner empty, matching the native player layout.
+     */
+    private fun hasExternalAudioOutput(): Boolean {
+        val outputs = runCatching { audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList() }.getOrNull()
+            ?: return false
+        return outputs.any { device ->
+            when (device.type) {
+                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                AudioDeviceInfo.TYPE_USB_HEADSET -> true
+                else -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    (device.type == AudioDeviceInfo.TYPE_BLE_HEADSET || device.type == AudioDeviceInfo.TYPE_BLE_SPEAKER)
+            }
+        }
     }
 
     /**

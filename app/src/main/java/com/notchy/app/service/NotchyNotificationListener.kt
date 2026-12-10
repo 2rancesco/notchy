@@ -30,6 +30,8 @@ class NotchyNotificationListener : NotificationListenerService() {
     private var media: MediaTracker? = null
     private val alerted = HashSet<String>()
     private val iconCache = HashMap<String, Drawable?>()
+    /** Elapsed wall time for active calls that don't publish their own chronometer. */
+    private val callStartedAt = HashMap<String, Long>()()
 
     override fun onListenerConnected() {
         instance = this
@@ -47,6 +49,7 @@ class NotchyNotificationListener : NotificationListenerService() {
         media?.stop()
         media = null
         alerted.clear()
+        callStartedAt.clear()
         IslandStore.clearNotifications()
     }
 
@@ -55,6 +58,7 @@ class NotchyNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        callStartedAt.remove(sbn.packageName)
         alerted -= sbn.key
         IslandStore.removeNotification(sbn.key)
     }
@@ -206,6 +210,15 @@ class NotchyNotificationListener : NotificationListenerService() {
                 Regex("answer|accept|rispondi|accetta", RegexOption.IGNORE_CASE),
             ) == true
         }
+        val callChronometerBase = when {
+            !isCall -> if (chronometer) n.`when` else null
+            incomingCall -> null
+            chronometer -> callStartedAt.getOrPut(sbn.packageName) {
+                n.`when`.takeIf { it > 0L } ?: System.currentTimeMillis()
+            }
+            else -> callStartedAt.getOrPut(sbn.packageName) { System.currentTimeMillis() }
+        }
+        if (isCall && incomingCall) callStartedAt.remove(sbn.packageName)
         val title = extras.text(Notification.EXTRA_TITLE).ifBlank {
             if (isCall) getString(if (incomingCall) R.string.call_incoming else R.string.call_active) else appLabel(sbn.packageName)
         }
@@ -238,7 +251,7 @@ class NotchyNotificationListener : NotificationListenerService() {
             progress = progress,
             progressMax = progressMax,
             indeterminate = indeterminate,
-            chronometerBase = if (chronometer) n.`when` else null,
+            chronometerBase = callChronometerBase,
             countDown = extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN),
             accentColor = n.color,
             contentIntent = n.contentIntent ?: n.fullScreenIntent,

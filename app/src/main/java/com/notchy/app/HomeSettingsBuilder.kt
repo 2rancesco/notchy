@@ -9,6 +9,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.ImageView
@@ -107,6 +108,8 @@ class HomeSettingsBuilder(
     private var activeCategory: String? = null
     private var query = ""
     private val rowViews = mutableMapOf<String, View>()
+    private var musicPreviewView: IslandSettingsPreviewView? = null
+    private var settingsPreviewView: IslandSettingsPreviewView? = null
     private val rootCategoryViews = mutableMapOf<String, View>()
     private val rootGroupViews = mutableListOf<GroupViews>()
     private var noResultsView: TextView? = null
@@ -126,14 +129,19 @@ class HomeSettingsBuilder(
     fun render() {
         musicContainer.removeAllViews()
         rowViews.clear()
+        musicPreviewView = null
+        settingsPreviewView = null
 
         // Player-specific settings remain beside the switch that enables the music player.
+        addLivePreview(musicContainer)
         addSettingsRows(musicContainer, Tweaks.defs.filter { it.group == "Music & media" })
+        animateIn(musicContainer)
         renderSettingsPage()
     }
 
     private fun renderSettingsPage() {
         advancedContainer.removeAllViews()
+        settingsPreviewView = null
         rootCategoryViews.clear()
         rootGroupViews.clear()
         noResultsView = null
@@ -146,6 +154,7 @@ class HomeSettingsBuilder(
             if (isRoot) View.VISIBLE else View.GONE
 
         if (isRoot) renderOverview() else renderCategory(activeCategory.orEmpty())
+        animateIn(advancedContainer)
     }
 
     /** Main Settings page: grouped category rows, similar to a native phone settings app. */
@@ -296,6 +305,7 @@ class HomeSettingsBuilder(
         }
 
         val definitions = Tweaks.defs.filter { it.group == name }
+        addLivePreview(advancedContainer)
         val card = createGroupCard()
         val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         addSettingsRows(rows, definitions)
@@ -394,6 +404,50 @@ class HomeSettingsBuilder(
         }
     }
 
+    private fun addLivePreview(container: LinearLayout) {
+        val card = createGroupCard()
+        val content = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(14))
+        }
+        val heading = settingLabel(
+            activity.getString(R.string.home_live_preview_title),
+            com.google.android.material.R.attr.textAppearanceLabelLarge,
+        ).apply {
+            setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, R.color.ios_secondary_label))
+            letterSpacing = 0.08f
+            setPadding(dp(2), 0, dp(2), dp(8))
+        }
+        val preview = IslandSettingsPreviewView(activity)
+        if (container === musicContainer) musicPreviewView = preview else settingsPreviewView = preview
+        content.addView(heading)
+        content.addView(preview, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(150),
+        ))
+        card.addView(content)
+        container.addView(card, rowParams(8))
+    }
+
+    private fun refreshLivePreviews() {
+        musicPreviewView?.refresh()
+        settingsPreviewView?.refresh()
+    }
+
+    private fun animateIn(view: View) {
+        view.animate().cancel()
+        view.alpha = 0f
+        view.translationY = dp(7).toFloat()
+        view.post {
+            view.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(190L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        }
+    }
+
     private fun addSettingsRows(container: LinearLayout, definitions: List<Tweaks.Def>) {
         definitions.forEachIndexed { index, def ->
             if (index > 0) container.addView(divider(dp(16)))
@@ -455,6 +509,7 @@ class HomeSettingsBuilder(
             setOnCheckedChangeListener { _, checked ->
                 Tweaks.put(def.key, checked)
                 updateDependencies()
+                refreshLivePreviews()
             }
         }
         row.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -491,7 +546,10 @@ class HomeSettingsBuilder(
             this.value = value
             addOnChangeListener { _, next, fromUser ->
                 valueLabel.text = format(def, next)
-                if (fromUser) Tweaks.put(def.key, next)
+                if (fromUser) {
+                    Tweaks.put(def.key, next)
+                    refreshLivePreviews()
+                }
             }
         }
         column.addView(header)

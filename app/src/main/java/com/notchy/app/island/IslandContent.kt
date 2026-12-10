@@ -31,6 +31,8 @@ sealed interface IslandContent {
         val controller: MediaController,
         /** Test media sessions preview the real controls without opening the source app. */
         val isTest: Boolean = false,
+        /** True only when a Bluetooth or wired audio output is connected. */
+        val hasExternalOutput: Boolean = false,
     ) : IslandContent {
         override val key get() = "media:$packageName"
 
@@ -153,9 +155,15 @@ sealed interface IslandContent {
         override val packageName: String? get() = null
     }
 
-    /** Empty compact pill shown while the user calibrates its position. */
+    /** Empty compact pill shown in the testing gallery. */
     data object Preview : IslandContent {
         override val key get() = "preview"
+        override val packageName: String? get() = null
+    }
+
+    /** Calibration marker: red outline around the island and green outline around the camera. */
+    data object CalibrationPreview : IslandContent {
+        override val key get() = "calibration-preview"
         override val packageName: String? get() = null
     }
 }

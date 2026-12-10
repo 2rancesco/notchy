@@ -5,18 +5,18 @@
     <color name="splash_background">#FF000000</color>
 
     <!-- Notchy light palette, adapted from Dynamic Island v1.7.1. -->
-    <color name="notchy_primary">#FF6D689F</color>
+    <color name="notchy_primary">#FF007AFF</color>
     <color name="notchy_on_primary">#FFFFFFFF</color>
-    <color name="notchy_primary_container">#FFE8E6FC</color>
-    <color name="notchy_on_primary_container">#FF34314F</color>
-    <color name="notchy_secondary">#FF66617C</color>
+    <color name="notchy_primary_container">#FFD9EBFF</color>
+    <color name="notchy_on_primary_container">#FF00305F</color>
+    <color name="notchy_secondary">#FFFF375F</color>
     <color name="notchy_on_secondary">#FFFFFFFF</color>
-    <color name="notchy_secondary_container">#FFE9E7F1</color>
-    <color name="notchy_on_secondary_container">#FF34323D</color>
-    <color name="notchy_tertiary">#FF866280</color>
-    <color name="notchy_on_tertiary">#FFFFFFFF</color>
-    <color name="notchy_tertiary_container">#FFF6DDF1</color>
-    <color name="notchy_on_tertiary_container">#FF39253A</color>
+    <color name="notchy_secondary_container">#FFFFDDE5</color>
+    <color name="notchy_on_secondary_container">#FF69001F</color>
+    <color name="notchy_tertiary">#FFFF9500</color>
+    <color name="notchy_on_tertiary">#FF321900</color>
+    <color name="notchy_tertiary_container">#FFFFE5CE</color>
+    <color name="notchy_on_tertiary_container">#FF572600</color>
     <color name="notchy_background">#FFF5F3F8</color>
     <color name="notchy_surface">#FFFFFFFF</color>
     <color name="notchy_surface_variant">#FFECEAF2</color>

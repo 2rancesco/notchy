@@ -349,12 +349,20 @@ object IslandStore {
 
     /** Shows an empty pill so the user can see where it sits while calibrating. */
     fun showPreview() {
-        if (currentTransient == IslandContent.Preview) {
+        if (currentTransient == IslandContent.CalibrationPreview) {
             restartTimer(2_500)
             return
         }
-        transientQueue.removeAll { it.content == IslandContent.Preview }
-        showNow(IslandContent.Preview, 2_500)
+        transientQueue.removeAll { it.content == IslandContent.CalibrationPreview }
+        showNow(IslandContent.CalibrationPreview, 2_500)
+    }
+
+    /** Updates an interactive test Live Activity without replacing the real activity queue. */
+    fun updateTestOngoing(transform: (IslandContent.Ongoing) -> IslandContent.Ongoing) {
+        val currentTest = testTransient as? IslandContent.Ongoing ?: return
+        if (!currentTest.isTest) return
+        testTransient = transform(currentTest)
+        publish()
     }
 
     /** Called when the user dismisses or opens the transient content. */

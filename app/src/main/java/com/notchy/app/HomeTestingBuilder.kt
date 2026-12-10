@@ -16,6 +16,7 @@ enum class TestScenario(val labelRes: Int, val captionRes: Int, val iconRes: Int
     NOTIFICATION(R.string.test_scenario_notification, R.string.test_caption_notification, R.drawable.ic_t_notification),
     MESSAGE(R.string.test_scenario_message, R.string.test_caption_message, R.drawable.ic_t_chat),
     CALL(R.string.test_scenario_call, R.string.test_caption_call, R.drawable.ic_call),
+    IN_CALL(R.string.test_scenario_in_call, R.string.test_caption_in_call, R.drawable.ic_call),
     CHARGING(R.string.test_scenario_charging, R.string.test_caption_charging, R.drawable.ic_bolt),
     LIVE_ACTIVITY(R.string.test_scenario_live, R.string.test_caption_live, R.drawable.ic_t_navigation),
     RING(R.string.test_scenario_ring, R.string.test_caption_ring, R.drawable.ic_t_ring),
@@ -46,8 +47,14 @@ class HomeTestingBuilder(
     private lateinit var runAllButton: MaterialButton
     private lateinit var stopButton: MaterialButton
 
+    private val tileColors = listOf(
+        0xFF0A84FF.toInt(), 0xFFFF375F.toInt(), 0xFF30D158.toInt(),
+        0xFFBF5AF2.toInt(), 0xFFFF9F0A.toInt(), 0xFF64D2FF.toInt(),
+        0xFF5E5CE6.toInt(), 0xFFFF6B00.toInt(), 0xFF00C7BE.toInt(),
+    )
+
     private val groups = listOf(
-        TestGroup(R.string.test_group_calls, R.string.test_group_calls_desc, listOf(TestScenario.CALL)),
+        TestGroup(R.string.test_group_calls, R.string.test_group_calls_desc, listOf(TestScenario.CALL, TestScenario.IN_CALL)),
         TestGroup(R.string.test_group_messages, R.string.test_group_messages_desc, listOf(TestScenario.MESSAGE)),
         TestGroup(R.string.test_group_notifications, R.string.test_group_notifications_desc, listOf(TestScenario.NOTIFICATION)),
         TestGroup(R.string.test_group_media, R.string.test_group_media_desc, listOf(TestScenario.MEDIA)),
@@ -127,19 +134,21 @@ class HomeTestingBuilder(
 
     private fun tile(parent: ViewGroup, scenario: TestScenario, tintIndex: Int): View {
         val tile = LayoutInflater.from(activity).inflate(R.layout.home_test_tile, parent, false)
-        val (fill, onFill) = when (tintIndex % 3) {
-            0 -> com.google.android.material.R.attr.colorPrimaryContainer to com.google.android.material.R.attr.colorOnPrimaryContainer
-            1 -> com.google.android.material.R.attr.colorSecondaryContainer to com.google.android.material.R.attr.colorOnSecondaryContainer
-            else -> com.google.android.material.R.attr.colorTertiaryContainer to com.google.android.material.R.attr.colorOnTertiaryContainer
-        }
+        val accent = tileColors[tintIndex % tileColors.size]
         tile.findViewById<ImageView>(R.id.tileIcon).apply {
             setImageResource(scenario.iconRes)
-            imageTintList = ColorStateList.valueOf(themeColor(onFill))
-            backgroundTintList = ColorStateList.valueOf(themeColor(fill))
+            imageTintList = ColorStateList.valueOf(android.graphics.Color.WHITE)
+            backgroundTintList = ColorStateList.valueOf(accent)
         }
         tile.findViewById<TextView>(R.id.tileTitle).setText(scenario.labelRes)
         tile.findViewById<TextView>(R.id.tileCaption).setText(scenario.captionRes)
-        tile.setOnClickListener { onRunScenario(scenario) }
+        tile.setOnClickListener {
+            tile.animate().cancel()
+            tile.scaleX = 0.98f
+            tile.scaleY = 0.98f
+            tile.animate().scaleX(1f).scaleY(1f).setDuration(180L).start()
+            onRunScenario(scenario)
+        }
         return tile
     }
 

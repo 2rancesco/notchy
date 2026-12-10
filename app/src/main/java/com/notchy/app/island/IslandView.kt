@@ -211,6 +211,8 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     }
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+    private val calibrationPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val calibrationRect = RectF()
     private val fillBounds = RectF()
     private val keyLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val pillPath = Path()
@@ -849,21 +851,58 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         }
         canvas.drawPath(path, fillPaint)
         fillPaint.shader = null
-        // Apple: in dark surroundings, a key line in the content's colour separates the island
-        // from what's behind it. The outline mode in Customize can force it on, off or custom.
+        if (content is IslandContent.CalibrationPreview) {
+            // Calibration is deliberately unambiguous: red marks the pill, green marks the camera.
+            keyLinePaint.shader = null
+            keyLinePaint.strokeWidth = dp(2f)
+            keyLinePaint.color = Color.RED
+            canvas.drawPath(path, keyLinePaint)
+            geometry?.let { g ->
+                val halfW = g.cameraGap.coerceAtLeast(dp(18f)) / 2f
+                val halfH = (g.compactHeight * 0.22f).coerceAtLeast(dp(7f))
+                calibrationRect.set(
+                    g.anchorX - halfW,
+                    g.cameraY - halfH,
+                    g.anchorX + halfW,
+                    g.cameraY + halfH,
+                )
+                calibrationPaint.strokeWidth = dp(2f)
+                calibrationPaint.color = 0xFF30D158.toInt()
+                canvas.drawRoundRect(calibrationRect, halfH, halfH, calibrationPaint)
+            }
+            return
+        }
+        // Apple: use a bright multicolour activity rim for music, and the configured key line
+        // for every other activity.
         val lineMode = Tweaks.i("keyline_mode")
         val showLine = when (lineMode) {
             1 -> content != null
             2 -> false
             3 -> true
-            else -> isNightMode() && content != null
+            else -> isNightMode() && content != null || content is IslandContent.Media
         }
         if (showLine) {
-            keyLinePaint.strokeWidth = dp(Tweaks.f("keyline_width"))
-            val strength = (alpha * Tweaks.f("keyline_opacity")).toInt().coerceIn(0, 255)
-            val lineColor = if (lineMode == 3 || content == null) Tweaks.i("keyline_color") else renderer.accentOf(content)
-            keyLinePaint.color = ColorUtils.setAlphaComponent(lineColor, strength)
+            val mediaRim = content is IslandContent.Media && lineMode != 3
+            keyLinePaint.strokeWidth = dp(Tweaks.f("keyline_width") * if (mediaRim) 2f else 1f)
+            val configuredOpacity = Tweaks.f("keyline_opacity") * if (mediaRim) 2f else 1f
+            val strength = (alpha * configuredOpacity).toInt().coerceIn(0, 255)
+            if (mediaRim) {
+                path.computeBounds(fillBounds, true)
+                keyLinePaint.shader = LinearGradient(
+                    fillBounds.left, fillBounds.top, fillBounds.right, fillBounds.top,
+                    intArrayOf(0xFFFF4F76.toInt(), 0xFFFF8A45.toInt(), 0xFF61D8CA.toInt(), 0xFF64A8FF.toInt()),
+                    null,
+                    Shader.TileMode.CLAMP,
+                )
+                keyLinePaint.color = Color.WHITE
+                keyLinePaint.alpha = strength
+            } else {
+                keyLinePaint.shader = null
+                val lineColor = if (lineMode == 3 || content == null) Tweaks.i("keyline_color") else renderer.accentOf(content)
+                keyLinePaint.color = ColorUtils.setAlphaComponent(lineColor, strength)
+            }
             canvas.drawPath(path, keyLinePaint)
+            keyLinePaint.shader = null
         }
     }
 
@@ -940,8 +979,8 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         when (mode) {
             Mode.COMPACT -> when (val p = primary) {
                 is IslandContent.Device -> expand(p.key)
-                is IslandContent.Charging, is IslandContent.Status, IslandContent.Preview ->
-                    IslandStore.dismissTransient()
+                is IslandContent.Charging, is IslandContent.Status,
+                IslandContent.Preview, IslandContent.CalibrationPreview -> IslandStore.dismissTransient()
                 null -> Unit
                 else -> open(p)
             }
@@ -957,6 +996,11 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     private fun onLongPress() {
         if (!Tweaks.b("gesture_long_press")) return
         val p = primary ?: return
+        if (mode == Mode.COMPACT && p == IslandContent.Preview && Tweaks.b("gesture_idle_controls")) {
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            host.onIdleLongPress()
+            return
+        }
         if (mode == Mode.COMPACT && renderer.canExpand(p)) {
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             expand(p.key)
@@ -966,6 +1010,13 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
     private fun onSwipeDown() {
         if (!Tweaks.b("gesture_swipe_down")) return
         val p = primary ?: return
+        if (mode == Mode.COMPACT && p == IslandContent.Preview) {
+            when {
+                Tweaks.b("gesture_idle_shade") -> host.onOpenShade()
+                Tweaks.b("gesture_idle_controls") -> host.onIdleLongPress()
+            }
+            return
+        }
         if (mode == Mode.COMPACT && renderer.canExpand(p)) expand(p.key)
     }
 
@@ -1037,7 +1088,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
 
     private fun IslandContent?.isTransient() = this is IslandContent.Peek || this is IslandContent.Charging ||
         this is IslandContent.Status || this is IslandContent.Device || this is IslandContent.Controls ||
-        this == IslandContent.Preview
+        this == IslandContent.Preview || this == IslandContent.CalibrationPreview
 
     /** Back while typing a reply closes the reply box (the island has key focus then). */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

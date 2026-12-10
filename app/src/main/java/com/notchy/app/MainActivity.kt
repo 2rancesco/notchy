@@ -106,10 +106,25 @@ class MainActivity : AppCompatActivity() {
 
     private fun showTab(itemId: Int) {
         currentTab = itemId
-        binding.pageHome.visibility = if (itemId == R.id.tabHome) View.VISIBLE else View.GONE
-        binding.pageIsland.visibility = if (itemId == R.id.tabIsland) View.VISIBLE else View.GONE
-        binding.pageTest.visibility = if (itemId == R.id.tabTest) View.VISIBLE else View.GONE
-        binding.pageAdvanced.visibility = if (itemId == R.id.tabAdvanced) View.VISIBLE else View.GONE
+        val pages = listOf(
+            R.id.tabHome to binding.pageHome,
+            R.id.tabIsland to binding.pageIsland,
+            R.id.tabTest to binding.pageTest,
+            R.id.tabAdvanced to binding.pageAdvanced,
+        )
+        val target = pages.firstOrNull { it.first == itemId }?.second ?: binding.pageHome
+        pages.forEach { (_, page) ->
+            page.animate().cancel()
+            if (page !== target) {
+                page.visibility = View.GONE
+                page.alpha = 1f
+                page.translationY = 0f
+            }
+        }
+        target.visibility = View.VISIBLE
+        target.alpha = 0f
+        target.translationY = 8f * resources.displayMetrics.density
+        target.animate().alpha(1f).translationY(0f).setDuration(210L).start()
         // Keep the toolbar title empty: the page heading lives in the scrollable content
         // and must disappear with the rest of the page, never reappear as a sticky section label.
         binding.toolbar.title = ""
@@ -512,17 +527,25 @@ class MainActivity : AppCompatActivity() {
 
         when (scenario) {
             TestScenario.MEDIA -> showTestMedia(duration)
-            TestScenario.NOTIFICATION -> show(
+            TestScenario.NOTIFICATION -> {
+                val openIntent = PendingIntent.getBroadcast(
+                    this,
+                    suffix.toInt() + 20,
+                    Intent(this, TestInteractionReceiver::class.java).setAction(TestInteractionReceiver.ACTION_NOTIFICATION_OPEN),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                show(
                 IslandContent.Peek(
                     notificationKey = "notchy-test-notification-$suffix",
                     packageName = packageName,
                     icon = applicationInfo.loadIcon(packageManager),
                     title = getString(R.string.test_notification_title),
                     text = getString(R.string.test_notification_text),
-                    contentIntent = null,
+                    contentIntent = openIntent,
                     isTest = true,
                 ),
-            )
+                )
+            }
             TestScenario.MESSAGE -> {
                 val title = getString(R.string.test_message_title)
                 val replyIntent = Intent(this, TestInteractionReceiver::class.java)
@@ -532,6 +555,12 @@ class MainActivity : AppCompatActivity() {
                     suffix.toInt(),
                     replyIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                )
+                val openIntent = PendingIntent.getBroadcast(
+                    this,
+                    suffix.toInt() + 21,
+                    Intent(this, TestInteractionReceiver::class.java).setAction(TestInteractionReceiver.ACTION_MESSAGE_OPEN),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
                 val remoteInput = RemoteInput.Builder(TestInteractionReceiver.REPLY_KEY)
                     .setLabel(getString(R.string.reply_hint))
@@ -543,7 +572,7 @@ class MainActivity : AppCompatActivity() {
                         icon = fakeAvatar(title.first().uppercase()),
                         title = title,
                         text = getString(R.string.test_message_text),
-                        contentIntent = null,
+                        contentIntent = openIntent,
                         accentColor = WHATSAPP_GREEN,
                         reply = IslandContent.Reply(
                             label = getString(R.string.reply),
@@ -568,6 +597,12 @@ class MainActivity : AppCompatActivity() {
                     Intent(this, TestInteractionReceiver::class.java).setAction(TestInteractionReceiver.ACTION_CALL_ANSWER),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
+                val openCallIntent = PendingIntent.getBroadcast(
+                    this,
+                    suffix.toInt() + 26,
+                    Intent(this, TestInteractionReceiver::class.java).setAction(TestInteractionReceiver.ACTION_CALL_OPEN),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
                 show(
                     IslandContent.Ongoing(
                         notificationKey = "notchy-test-call-$suffix",
@@ -581,7 +616,7 @@ class MainActivity : AppCompatActivity() {
                         chronometerBase = null,
                         countDown = false,
                         accentColor = 0xFF30D158.toInt(),
-                        contentIntent = null,
+                        contentIntent = openCallIntent,
                         actions = listOf(
                             IslandContent.Action("Decline", declineIntent),
                             IslandContent.Action("Answer", answerIntent),
@@ -593,8 +628,62 @@ class MainActivity : AppCompatActivity() {
                     expanded = true,
                 )
             }
+            TestScenario.IN_CALL -> {
+                val endIntent = PendingIntent.getBroadcast(
+                    this,
+                    suffix.toInt() + 22,
+                    Intent(this, TestInteractionReceiver::class.java).setAction(TestInteractionReceiver.ACTION_CALL_END),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                val openCallIntent = PendingIntent.getBroadcast(
+                    this,
+                    suffix.toInt() + 27,
+                    Intent(this, TestInteractionReceiver::class.java).setAction(TestInteractionReceiver.ACTION_CALL_OPEN),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                show(
+                    IslandContent.Ongoing(
+                        notificationKey = "notchy-test-in-call-$suffix",
+                        packageName = packageName,
+                        logo = getDrawable(R.drawable.ic_call),
+                        title = "Alex Morgan",
+                        text = getString(R.string.test_call_active),
+                        progress = 0,
+                        progressMax = 0,
+                        indeterminate = false,
+                        chronometerBase = System.currentTimeMillis() - 3 * 60_000L,
+                        countDown = false,
+                        accentColor = 0xFF30D158.toInt(),
+                        contentIntent = openCallIntent,
+                        actions = listOf(IslandContent.Action(getString(R.string.test_call_end), endIntent)),
+                        isCall = true,
+                        isIncomingCall = false,
+                        isTest = true,
+                    ),
+                    expanded = true,
+                )
+            }
             TestScenario.CHARGING -> show(IslandContent.Charging(87))
-            TestScenario.LIVE_ACTIVITY -> show(
+            TestScenario.LIVE_ACTIVITY -> {
+                val toggleIntent = PendingIntent.getBroadcast(
+                    this,
+                    suffix.toInt() + 23,
+                    Intent(this, TestInteractionReceiver::class.java).setAction(TestInteractionReceiver.ACTION_LIVE_TOGGLE),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                val stopIntent = PendingIntent.getBroadcast(
+                    this,
+                    suffix.toInt() + 24,
+                    Intent(this, TestInteractionReceiver::class.java).setAction(TestInteractionReceiver.ACTION_LIVE_STOP),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                val openIntent = PendingIntent.getBroadcast(
+                    this,
+                    suffix.toInt() + 25,
+                    Intent(this, TestInteractionReceiver::class.java).setAction(TestInteractionReceiver.ACTION_LIVE_OPEN),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                show(
                 IslandContent.Ongoing(
                     notificationKey = "notchy-test-live-$suffix",
                     packageName = packageName,
@@ -607,12 +696,17 @@ class MainActivity : AppCompatActivity() {
                     chronometerBase = null,
                     countDown = false,
                     accentColor = 0xFF0A84FF.toInt(),
-                    contentIntent = null,
+                    contentIntent = openIntent,
+                    actions = listOf(
+                        IslandContent.Action(getString(R.string.test_live_pause), toggleIntent),
+                        IslandContent.Action(getString(R.string.test_live_stop), stopIntent),
+                    ),
                     criticalText = "67%",
                     isTest = true,
                 ),
                 expanded = true,
             )
+            }
             TestScenario.RING -> show(IslandContent.Status(IslandContent.Status.Kind.RING))
             TestScenario.VIBRATE -> show(IslandContent.Status(IslandContent.Status.Kind.VIBRATE))
             TestScenario.SILENT -> show(IslandContent.Status(IslandContent.Status.Kind.SILENT))
@@ -689,6 +783,12 @@ class MainActivity : AppCompatActivity() {
         testMediaSession = session
         val artwork = createTestArtwork()
         val duration = 218_000L
+        val tracks = listOf(
+            "Midnight City" to "M83",
+            "A Moment Apart" to "ODESZA",
+            "Blinding Lights" to "The Weeknd",
+        )
+        var trackIndex = 0
         var position = 74_000L
         var playing = true
         var preview: IslandContent.Media? = null
@@ -696,15 +796,26 @@ class MainActivity : AppCompatActivity() {
         session.setFlags(
             MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS,
         )
-        session.setMetadata(
-            MediaMetadata.Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, getString(R.string.test_media_title))
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, getString(R.string.test_media_artist))
-                .putString(MediaMetadata.METADATA_KEY_ALBUM, getString(R.string.test_media_album))
-                .putLong(MediaMetadata.METADATA_KEY_DURATION, duration)
-                .putBitmap(MediaMetadata.METADATA_KEY_ART, artwork)
-                .build(),
+        session.setSessionActivity(
+            PendingIntent.getBroadcast(
+                this,
+                SystemClock.uptimeMillis().toInt(),
+                Intent(this, TestInteractionReceiver::class.java).setAction(TestInteractionReceiver.ACTION_MEDIA_OPEN),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ),
         )
+        fun updateMetadata() {
+            val track = tracks[trackIndex]
+            session.setMetadata(
+                MediaMetadata.Builder()
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, track.first)
+                    .putString(MediaMetadata.METADATA_KEY_ARTIST, track.second)
+                    .putString(MediaMetadata.METADATA_KEY_ALBUM, getString(R.string.test_media_album))
+                    .putLong(MediaMetadata.METADATA_KEY_DURATION, duration)
+                    .putBitmap(MediaMetadata.METADATA_KEY_ART, artwork)
+                    .build(),
+            )
+        }
 
         fun updatePlayback() {
             session.setPlaybackState(
@@ -722,7 +833,10 @@ class MainActivity : AppCompatActivity() {
                     .build(),
             )
             preview?.let { current ->
+                val track = tracks[trackIndex]
                 val updated = current.copy(
+                    title = track.first,
+                    artist = track.second,
                     isPlaying = playing,
                     positionMs = position,
                     positionUpdatedAt = SystemClock.elapsedRealtime(),
@@ -750,22 +864,28 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onSkipToNext() {
+                trackIndex = (trackIndex + 1) % tracks.size
                 position = 0L
+                updateMetadata()
                 updatePlayback()
             }
 
             override fun onSkipToPrevious() {
+                trackIndex = (trackIndex - 1 + tracks.size) % tracks.size
                 position = 0L
+                updateMetadata()
                 updatePlayback()
             }
         })
+        updateMetadata()
         updatePlayback()
         session.isActive = true
 
+        val currentTrack = tracks[trackIndex]
         val mediaPreview = IslandContent.Media(
             packageName = packageName,
-            title = getString(R.string.test_media_title),
-            artist = getString(R.string.test_media_artist),
+            title = currentTrack.first,
+            artist = currentTrack.second,
             art = artwork,
             isPlaying = true,
             durationMs = duration,
