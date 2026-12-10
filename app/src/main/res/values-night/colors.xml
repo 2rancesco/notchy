@@ -1,6 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- iOS palette (dark). -->
+    <!-- Dark lavender palette based on Dynamic Island v1.7.1. -->
+    <color name="notchy_primary">#FFC6C3F7</color>
+    <color name="notchy_on_primary">#FF2F2D4C</color>
+    <color name="notchy_primary_container">#FF3A3852</color>
+    <color name="notchy_on_primary_container">#FFE6E1E9</color>
+    <color name="notchy_secondary">#FFC6C3F7</color>
+    <color name="notchy_on_secondary">#FF2F2D4C</color>
+    <color name="notchy_secondary_container">#FF35343D</color>
+    <color name="notchy_on_secondary_container">#FFE6E1E9</color>
+    <color name="notchy_tertiary">#FFFBDDF4</color>
+    <color name="notchy_on_tertiary">#FF39253A</color>
+    <color name="notchy_tertiary_container">#FF514052</color>
+    <color name="notchy_on_tertiary_container">#FFFBDDF4</color>
+    <color name="notchy_background">#FF16151B</color>
+    <color name="notchy_surface">#FF27262D</color>
+    <color name="notchy_surface_variant">#FF35343D</color>
+    <color name="notchy_surface_container">#FF25242B</color>
+    <color name="notchy_surface_container_low">#FF201F26</color>
+    <color name="notchy_surface_container_high">#FF302F37</color>
+    <color name="notchy_surface_bright">#FF27262D</color>
+    <color name="notchy_on_surface">#FFE6E1E9</color>
+    <color name="notchy_on_surface_variant">#FFA9A6B1</color>
+    <color name="notchy_outline">#FF908D99</color>
+    <color name="notchy_outline_variant">#FF47464F</color>
+    <color name="notchy_error">#FFFFB4AB</color>
+    <color name="notchy_on_error">#FF690005</color>
+
+    <!-- Legacy aliases kept for existing layout and island resources. -->
     <color name="ios_blue">#FF0A84FF</color>
     <color name="ios_on_blue">#FFFFFFFF</color>
     <color name="ios_blue_container">#FF0A3A6B</color>
