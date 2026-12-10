@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Notchy</string>
-    <string name="tagline">Turn your camera hole into a live island.</string>
+    <string name="tagline">A live island around your camera. Set it up, make it yours, and try every feature.</string>
 
     <string name="accessibility_service_label">Notchy island</string>
     <string name="accessibility_service_description">Draws the Notchy island around your camera, above the status bar. Notchy also checks which app is open, whether the status bar is showing and where its icons are, so it can hide in excluded and fullscreen apps and avoid covering status icons. It never reads what\'s inside other apps.</string>
 
-    <string name="setup_title">Setup</string>
+    <string name="setup_title">Permissions</string>
     <string name="perm_accessibility">Island overlay</string>
     <string name="perm_accessibility_desc">Accessibility permission, used only to draw above the status bar and to hide in fullscreen and excluded apps. Notchy never reads what\'s inside other apps.</string>
     <string name="perm_notifications">Notification access</string>
@@ -90,17 +90,17 @@
     <string name="home_reset_confirm_message">All appearance and behaviour settings will return to their defaults. Position calibration is kept and can be reset in the Position section.</string>
     <string name="home_setting_reset">%1$s reset</string>
     <string name="home_invalid_colour">Enter a valid colour such as #4285F4.</string>
-    <string name="home_appearance_desc">Overall finish, colour, opacity, outline and text styling.</string>
-    <string name="home_shape_desc">Compact height, icon scale, camera gap, expanded width and corner shape.</string>
-    <string name="home_notifications_desc">Copy buttons for codes, replies and how notifications are handled.</string>
-    <string name="home_live_desc">Downloads, ongoing activity and battery alerts.</string>
-    <string name="home_controls_desc">Choose the controls shown in the island.</string>
-    <string name="home_quickshot_desc">Countdown, camera selection and photo quality.</string>
-    <string name="home_gestures_desc">Choose how taps, holds and swipes behave.</string>
-    <string name="home_animation_desc">Island movement, ringer and unlock effects, and haptic feedback.</string>
-    <string name="home_timing_desc">How long notifications, activities and status moments remain visible.</string>
-    <string name="advanced_settings_title">Island options</string>
-    <string name="advanced_settings_desc">Search and adjust the Island’s appearance, sizing, layout, motion and behaviour. Expand a section to change its controls; long-press a setting label to restore its default.</string>
+    <string name="home_appearance_desc">Background, border, colours and text — everything that changes the island’s look.</string>
+    <string name="home_shape_desc">Adjust the pill and expanded card so they fit your camera and screen.</string>
+    <string name="home_notifications_desc">Choose how notification previews, verification codes and replies behave.</string>
+    <string name="home_live_desc">Choose which progress updates and battery events appear.</string>
+    <string name="home_controls_desc">Choose the shortcuts available when you expand the island.</string>
+    <string name="home_quickshot_desc">Set the photo countdown, camera, image quality and save folder.</string>
+    <string name="home_gestures_desc">Choose what a tap, double tap, hold or swipe does.</string>
+    <string name="home_animation_desc">Control animation speed, motion and vibration feedback.</string>
+    <string name="home_timing_desc">Set how long each type of island card stays on screen.</string>
+    <string name="advanced_settings_title">Settings</string>
+    <string name="advanced_settings_desc">Change how the island looks and behaves. Each section explains what its controls do. You can search for a setting or restore a single option to its default by touching and holding its name.</string>
     <string name="test_message_title">Marco</string>
     <string name="test_message_text">Hey! Are we still on for tonight? 🍕</string>
     <string name="test_notification_title">Delivery update</string>
@@ -119,8 +119,8 @@
     <string name="call_active">Call in progress</string>
     <string name="call_short_label">CALL</string>
 
-    <string name="testing_title">Testing</string>
-    <string name="testing_description">Preview island events without waiting for real notifications or system changes. Test previews temporarily bypass the related display switches.</string>
+    <string name="testing_title">Try it</string>
+    <string name="testing_description">Try each island feature without waiting for a real call, message or system event. Previews temporarily bypass the matching display switch.</string>
     <string name="testing_choose">Choose a preview</string>
     <string name="testing_run">Run preview</string>
     <string name="testing_run_all">Run all previews</string>
@@ -128,6 +128,22 @@
     <string name="testing_demo_started">Starting the full preview run</string>
     <string name="testing_demo_finished">All island previews completed</string>
     <string name="testing_real_device_note">Lock-screen privacy and fullscreen hiding use the real device state on Android. Test those two by locking your phone or opening a fullscreen app.</string>
+    <string name="test_group_calls">Calls</string>
+    <string name="test_group_calls_desc">Incoming-call layout, caller details, and answer or decline buttons.</string>
+    <string name="test_group_messages">Messages</string>
+    <string name="test_group_messages_desc">A chat preview with a reply field and suggested responses.</string>
+    <string name="test_group_notifications">Notifications</string>
+    <string name="test_group_notifications_desc">See how a regular app notification appears in the compact island.</string>
+    <string name="test_group_media">Music &amp; media</string>
+    <string name="test_group_media_desc">Album artwork, playback progress, and media controls.</string>
+    <string name="test_group_live">Live activities</string>
+    <string name="test_group_live_desc">Ongoing progress and charging updates.</string>
+    <string name="test_group_power">Battery &amp; power</string>
+    <string name="test_group_power_desc">Charging state and low, critical, or full battery alerts.</string>
+    <string name="test_group_device">Device &amp; ringer</string>
+    <string name="test_group_device_desc">Headphone connections and Ring, Vibrate, or Silent status changes.</string>
+    <string name="test_group_display">Display &amp; unlock</string>
+    <string name="test_group_display_desc">The empty island and the unlock animation.</string>
 
     <string name="test_scenario_media">Music &amp; media</string>
     <string name="test_scenario_notification">Notification peek</string>
