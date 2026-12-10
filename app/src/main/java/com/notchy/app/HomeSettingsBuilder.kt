@@ -244,9 +244,6 @@ class HomeSettingsBuilder(
         var visibleCount = 0
         rootCategoryViews.forEach { (name, view) ->
             val category = categories.firstOrNull { it.name == name } ?: return@forEach
-            val settingMatch = Tweaks.defs.any { def ->
-                def.group == name && def.title.lowercase().contains(q)
-            }
             val matches = q.isEmpty() ||
                 name.lowercase().contains(q) ||
                 activity.getString(category.descriptionRes).lowercase().contains(q) ||
@@ -304,13 +301,19 @@ class HomeSettingsBuilder(
         card.addView(rows)
         advancedContainer.addView(card, rowParams(12))
 
-        val reset = actionButton(
+        val reset = settingLabel(
             activity.getString(R.string.home_reset_category),
-            com.google.android.material.R.attr.colorPrimary,
-        ) {
-            resetCategory(name, definitions)
+            com.google.android.material.R.attr.textAppearanceLabelLarge,
+        ).apply {
+            gravity = Gravity.CENTER
+            setTextColor(themeColor(com.google.android.material.R.attr.colorPrimary, R.color.ios_blue))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            isClickable = true
+            isFocusable = true
+            background = selectableBackground()
+            setOnClickListener { resetCategory(name, definitions) }
         }
-        advancedContainer.addView(reset, rowParams(10))
+        advancedContainer.addView(reset, rowParams(8))
     }
 
     private fun addDetailHeader(name: String) {
@@ -598,15 +601,7 @@ class HomeSettingsBuilder(
                 contentDescription = hex(colour)
                 setOnClickListener { input.setText(hex(colour)) }
             }
-            grid.addView(GridLayout.LayoutParams().let { params ->
-                params.width = dp(34)
-                params.height = dp(34)
-                params.setMargins(dp(3), dp(3), dp(3), dp(3))
-                dot to params
-            }.let { pair ->
-                // GridLayout.addView takes the child and its layout parameters together.
-                pair.first
-            }, GridLayout.LayoutParams().apply {
+            grid.addView(dot, GridLayout.LayoutParams().apply {
                 width = dp(34)
                 height = dp(34)
                 setMargins(dp(3), dp(3), dp(3), dp(3))
