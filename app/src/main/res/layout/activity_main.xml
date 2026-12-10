@@ -351,6 +351,26 @@
                 android:orientation="vertical"
                 android:visibility="gone">
 
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="12dp"
+                    android:layout_marginBottom="4dp"
+                    android:text="@string/island_page_title"
+                    android:textAppearance="?attr/textAppearanceHeadlineMedium"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="12dp"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/island_page_subtitle"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+
         <!-- What to show -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.Notchy.Card"
@@ -408,6 +428,18 @@
                         android:orientation="vertical" />
                 </LinearLayout>
 
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginTop="10dp"
+                    android:layout_marginBottom="2dp"
+                    android:letterSpacing="0.07"
+                    android:text="@string/island_section_notifications"
+                    android:textAllCaps="true"
+                    android:textAppearance="?attr/textAppearanceLabelLarge"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/switchNotifications"
                     style="@style/SettingSwitch"
@@ -425,6 +457,18 @@
                     android:layout_marginBottom="6dp"
                     android:text="@string/show_ongoing_desc"
                     android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginTop="10dp"
+                    android:layout_marginBottom="2dp"
+                    android:letterSpacing="0.07"
+                    android:text="@string/island_section_device"
+                    android:textAllCaps="true"
+                    android:textAppearance="?attr/textAppearanceLabelLarge"
                     android:textColor="?attr/colorOnSurfaceVariant" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
@@ -459,6 +503,18 @@
                     android:layout_marginBottom="6dp"
                     android:text="@string/show_devices_desc"
                     android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginTop="10dp"
+                    android:layout_marginBottom="2dp"
+                    android:letterSpacing="0.07"
+                    android:text="@string/island_section_visibility"
+                    android:textAllCaps="true"
+                    android:textAppearance="?attr/textAppearanceLabelLarge"
                     android:textColor="?attr/colorOnSurfaceVariant" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
@@ -683,7 +739,7 @@
                     android:layout_marginEnd="12dp"
                     android:layout_marginBottom="4dp"
                     android:text="@string/testing_title"
-                    android:textAppearance="?attr/textAppearanceHeadlineLarge"
+                    android:textAppearance="?attr/textAppearanceHeadlineMedium"
                     android:textColor="?attr/colorOnSurface" />
 
                 <TextView
@@ -719,7 +775,7 @@
             android:layout_marginTop="24dp"
             android:layout_marginBottom="2dp"
             android:text="@string/advanced_settings_title"
-            android:textAppearance="?attr/textAppearanceTitleLarge" />
+            android:textAppearance="?attr/textAppearanceHeadlineMedium" />
 
         <TextView
             android:id="@+id/advancedSettingsDescription"
@@ -744,8 +800,15 @@
         android:id="@+id/bottomNav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:background="?attr/colorSurfaceContainer"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_bottom_navigation"
+        android:elevation="10dp"
+        app:itemActiveIndicatorColor="?attr/colorPrimaryContainer"
+        app:itemIconTint="@color/notchy_navigation_tint"
+        app:itemTextColor="@color/notchy_navigation_tint"
         app:labelVisibilityMode="labeled"
         app:menu="@menu/main_tabs"
         app:paddingBottomSystemWindowInsets="true" />
