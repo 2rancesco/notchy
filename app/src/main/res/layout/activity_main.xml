@@ -806,7 +806,6 @@
         android:layout_marginBottom="8dp"
         android:background="@drawable/bg_bottom_navigation"
         android:elevation="10dp"
-        app:itemActiveIndicatorColor="?attr/colorPrimaryContainer"
         app:itemIconTint="@color/notchy_navigation_tint"
         app:itemTextColor="@color/notchy_navigation_tint"
         app:labelVisibilityMode="labeled"

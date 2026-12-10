@@ -92,17 +92,17 @@ class MainActivity : AppCompatActivity() {
         // The bottom bar overlays the scroll area, so the scroll area leaves room for it.
         binding.bottomNav.addOnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (bottom - top != oldBottom - oldTop) {
-                val bottomMargin = (v.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
+                val navBottomMargin = (v.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
                 binding.scroll.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                    bottomMargin = v.height + bottomMargin
+                    bottomMargin = v.height + navBottomMargin
                 }
             }
         }
         binding.bottomNav.post {
             val nav = binding.bottomNav
-            val bottomMargin = (nav.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
+            val navBottomMargin = (nav.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
             binding.scroll.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = nav.height + bottomMargin
+                bottomMargin = nav.height + navBottomMargin
             }
         }
         binding.bottomNav.setOnItemSelectedListener { item ->
