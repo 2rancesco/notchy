@@ -1,9 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The artwork's background is pure black, so icon and splash blend into it. -->
+    <!-- Launcher artwork intentionally blends into a black splash. -->
     <color name="ic_launcher_background">#FF000000</color>
     <color name="splash_background">#FF000000</color>
-    <!-- iOS palette (light). -->
+
+    <!-- Notchy light palette, adapted from Dynamic Island v1.7.1. -->
+    <color name="notchy_primary">#FF6D689F</color>
+    <color name="notchy_on_primary">#FFFFFFFF</color>
+    <color name="notchy_primary_container">#FFE8E6FC</color>
+    <color name="notchy_on_primary_container">#FF34314F</color>
+    <color name="notchy_secondary">#FF66617C</color>
+    <color name="notchy_on_secondary">#FFFFFFFF</color>
+    <color name="notchy_secondary_container">#FFE9E7F1</color>
+    <color name="notchy_on_secondary_container">#FF34323D</color>
+    <color name="notchy_tertiary">#FF866280</color>
+    <color name="notchy_on_tertiary">#FFFFFFFF</color>
+    <color name="notchy_tertiary_container">#FFF6DDF1</color>
+    <color name="notchy_on_tertiary_container">#FF39253A</color>
+    <color name="notchy_background">#FFF5F3F8</color>
+    <color name="notchy_surface">#FFFFFFFF</color>
+    <color name="notchy_surface_variant">#FFECEAF2</color>
+    <color name="notchy_surface_container">#FFF0EEF5</color>
+    <color name="notchy_surface_container_low">#FFF8F7FA</color>
+    <color name="notchy_surface_container_high">#FFE9E7EF</color>
+    <color name="notchy_surface_bright">#FFFFFFFF</color>
+    <color name="notchy_on_surface">#FF24232C</color>
+    <color name="notchy_on_surface_variant">#FF706D79</color>
+    <color name="notchy_outline">#FF797684</color>
+    <color name="notchy_outline_variant">#FFD2CFDA</color>
+    <color name="notchy_error">#FFBA1A1A</color>
+    <color name="notchy_on_error">#FFFFFFFF</color>
+
+    <!-- Retained for existing components that still use the legacy iOS colour names. -->
     <color name="ios_blue">#FF007AFF</color>
     <color name="ios_on_blue">#FFFFFFFF</color>
     <color name="ios_blue_container">#FFD6E8FF</color>
