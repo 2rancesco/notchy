@@ -306,7 +306,7 @@ class HomeSettingsBuilder(
             com.google.android.material.R.attr.textAppearanceLabelLarge,
         ).apply {
             gravity = Gravity.CENTER
-            setTextColor(themeColor(com.google.android.material.R.attr.colorPrimary, R.color.ios_blue))
+            setTextColor(themeColor(com.google.android.material.R.attr.colorOnPrimaryContainer, R.color.ios_blue))
             setPadding(dp(16), dp(14), dp(16), dp(14))
             isClickable = true
             isFocusable = true
@@ -372,7 +372,7 @@ class HomeSettingsBuilder(
         }
         val label = settingLabel(title, com.google.android.material.R.attr.textAppearanceBodyLarge).apply {
             setTextColor(
-                if (destructive) themeColor(com.google.android.material.R.attr.colorError, R.color.ios_blue)
+                if (destructive) themeColor(com.google.android.material.R.attr.colorOnErrorContainer, R.color.ios_blue)
                 else themeColor(com.google.android.material.R.attr.colorOnSurface, R.color.ios_label),
             )
         }
@@ -471,7 +471,7 @@ class HomeSettingsBuilder(
             setOnLongClickListener { resetOne(def); true }
         }
         val valueLabel = settingLabel(format(def, value), com.google.android.material.R.attr.textAppearanceLabelLarge).apply {
-            setTextColor(themeColor(com.google.android.material.R.attr.colorPrimary, R.color.ios_blue))
+            setTextColor(themeColor(com.google.android.material.R.attr.colorOnPrimaryContainer, R.color.ios_blue))
             gravity = Gravity.END
         }
         header.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -677,15 +677,6 @@ class HomeSettingsBuilder(
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
-    }
-
-    private fun actionButton(title: String, textColor: Int, onClick: () -> Unit): com.google.android.material.button.MaterialButton {
-        return com.google.android.material.button.MaterialButton(activity, null, com.google.android.material.R.attr.materialButtonTextButtonStyle).apply {
-            text = title
-            setTextColor(textColor)
-            isAllCaps = false
-            setOnClickListener { onClick() }
-        }
     }
 
     private fun settingLabel(text: String, appearanceAttr: Int): TextView {
