@@ -368,37 +368,52 @@ class HomeSettingsBuilder(
     }
 
     private fun addSwitch(container: LinearLayout, def: Tweaks.Def) {
-        val row = LayoutInflater.from(activity)
-            .inflate(R.layout.home_settings_switch, container, false) as MaterialSwitch
-        row.text = def.title
-        row.isChecked = Tweaks.b(def.key)
-        row.setOnCheckedChangeListener { _, checked ->
-            Tweaks.put(def.key, checked)
-            updateDependencies()
+        val row = horizontalRow().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(10), dp(4), dp(10))
         }
+        val copy = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val title = settingLabel(def.title, com.google.android.material.R.attr.textAppearanceBodyLarge).apply {
+            setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface, R.color.ios_label))
+        }
+        val helper = settingLabel(settingHelp[def.key].orEmpty(), com.google.android.material.R.attr.textAppearanceBodySmall).apply {
+            setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, R.color.ios_secondary_label))
+        }
+        copy.addView(title)
+        copy.addView(helper, rowParams(2))
+        val toggle = MaterialSwitch(activity).apply {
+            isChecked = Tweaks.b(def.key)
+            contentDescription = def.title
+            setOnCheckedChangeListener { _, checked ->
+                Tweaks.put(def.key, checked)
+                updateDependencies()
+            }
+        }
+        row.addView(copy, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(toggle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        row.setOnClickListener { toggle.isChecked = !toggle.isChecked }
         row.setOnLongClickListener { resetOne(def); true }
-        container.addView(row, rowParams(0))
+        container.addView(row, rowParams(2))
     }
 
     private fun addSlider(container: LinearLayout, def: Tweaks.Def) {
         val initial = Tweaks.f(def.key).coerceIn(def.min, def.max)
-        val label = settingLabel(def.title, com.google.android.material.R.attr.textAppearanceLabelLarge)
-        label.setOnLongClickListener { resetOne(def); true }
-
-        val value = settingLabel(
-            format(def, initial),
-            com.google.android.material.R.attr.textAppearanceBodySmall,
-        ).apply {
-            gravity = Gravity.END
-            setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, R.color.ios_secondary_label))
+        val label = settingLabel(def.title, com.google.android.material.R.attr.textAppearanceBodyLarge).apply {
+            setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface, R.color.ios_label))
+            setOnLongClickListener { resetOne(def); true }
         }
-
+        val value = settingLabel(format(def, initial), com.google.android.material.R.attr.textAppearanceLabelMedium).apply {
+            gravity = Gravity.END
+            setTextColor(themeColor(com.google.android.material.R.attr.colorPrimary, R.color.ios_blue))
+        }
         val header = horizontalRow().apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(value, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-
+        val helper = settingLabel(settingHelp[def.key].orEmpty(), com.google.android.material.R.attr.textAppearanceBodySmall).apply {
+            setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, R.color.ios_secondary_label))
+        }
         val slider = Slider(activity).apply {
             valueFrom = def.min
             valueTo = def.max
@@ -409,39 +424,49 @@ class HomeSettingsBuilder(
                 if (fromUser) Tweaks.put(def.key, next)
             }
         }
-
         val group = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             addView(header)
+            addView(helper, rowParams(2))
             addView(slider, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ))
+            ).apply { topMargin = dp(2) })
         }
-        container.addView(group, rowParams(10))
+        container.addView(group, rowParams(12))
     }
 
     private fun addColor(container: LinearLayout, def: Tweaks.Def) {
-        val label = settingLabel(def.title, com.google.android.material.R.attr.textAppearanceBodyLarge)
-        label.setOnLongClickListener { resetOne(def); true }
-
-        val swatch = View(activity).apply {
-            background = swatchDrawable(Tweaks.i(def.key))
+        val label = settingLabel(def.title, com.google.android.material.R.attr.textAppearanceBodyLarge).apply {
+            setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface, R.color.ios_label))
+            setOnLongClickListener { resetOne(def); true }
         }
+        val swatch = View(activity).apply { background = swatchDrawable(Tweaks.i(def.key)) }
         val choose = actionButton(container, hex(Tweaks.i(def.key))) { pickColor(def) }
-        val row = horizontalRow().apply {
+        val controls = horizontalRow().apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(swatch, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(8) })
             addView(choose, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        container.addView(row, rowParams(12))
+        val group = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(controls)
+            addView(settingLabel(settingHelp[def.key].orEmpty(), com.google.android.material.R.attr.textAppearanceBodySmall).apply {
+                setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, R.color.ios_secondary_label))
+            }, rowParams(2))
+        }
+        container.addView(group, rowParams(12))
     }
 
     private fun addChoice(container: LinearLayout, def: Tweaks.Def) {
-        val label = settingLabel(def.title, com.google.android.material.R.attr.textAppearanceBodyLarge)
-        label.setOnLongClickListener { resetOne(def); true }
-
+        val label = settingLabel(def.title, com.google.android.material.R.attr.textAppearanceBodyLarge).apply {
+            setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface, R.color.ios_label))
+            setOnLongClickListener { resetOne(def); true }
+        }
+        val helper = settingLabel(settingHelp[def.key].orEmpty(), com.google.android.material.R.attr.textAppearanceBodySmall).apply {
+            setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, R.color.ios_secondary_label))
+        }
         val selected = def.options.getOrElse(Tweaks.i(def.key)) { def.options.firstOrNull().orEmpty() }
         val choose = actionButton(container, selected) {
             MaterialAlertDialogBuilder(activity)
@@ -454,19 +479,23 @@ class HomeSettingsBuilder(
                 .setNegativeButton(R.string.cancel, null)
                 .show()
         }
-
         val group = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             addView(label)
-            addView(choose, rowParams(4))
+            addView(helper, rowParams(2))
+            addView(choose, rowParams(5))
         }
         container.addView(group, rowParams(12))
     }
 
     private fun addTextSetting(container: LinearLayout, def: Tweaks.Def) {
-        val label = settingLabel(def.title, com.google.android.material.R.attr.textAppearanceBodyLarge)
-        label.setOnLongClickListener { resetOne(def); true }
-
+        val label = settingLabel(def.title, com.google.android.material.R.attr.textAppearanceBodyLarge).apply {
+            setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface, R.color.ios_label))
+            setOnLongClickListener { resetOne(def); true }
+        }
+        val helper = settingLabel(settingHelp[def.key].orEmpty(), com.google.android.material.R.attr.textAppearanceBodySmall).apply {
+            setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, R.color.ios_secondary_label))
+        }
         val edit = actionButton(container, Tweaks.s(def.key)) {
             val input = EditText(activity).apply {
                 setText(Tweaks.s(def.key))
@@ -483,11 +512,11 @@ class HomeSettingsBuilder(
                 .setNegativeButton(R.string.cancel, null)
                 .show()
         }
-
         val group = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             addView(label)
-            addView(edit, rowParams(4))
+            addView(helper, rowParams(2))
+            addView(edit, rowParams(5))
         }
         container.addView(group, rowParams(12))
     }
