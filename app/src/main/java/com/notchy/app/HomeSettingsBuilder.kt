@@ -404,7 +404,7 @@ class HomeSettingsBuilder(
         }
         val value = settingLabel(format(def, initial), com.google.android.material.R.attr.textAppearanceLabelMedium).apply {
             gravity = Gravity.END
-            setTextColor(themeColor(com.google.android.material.R.attr.colorPrimary, R.color.ios_blue))
+            setTextColor(themeColor(com.google.android.material.R.attr.colorPrimaryContainer, R.color.ios_blue))
         }
         val header = horizontalRow().apply {
             gravity = Gravity.CENTER_VERTICAL
