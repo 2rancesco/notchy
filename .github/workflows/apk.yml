@@ -86,6 +86,14 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "Notchy $NOTCHY_VERSION_NAME (latest build)" \
             --notes "Version $NOTCHY_VERSION_NAME (code $NOTCHY_VERSION_CODE), built from ${GITHUB_SHA::7}. APK SHA-256 checksum included."
+          # gh uploads release assets through a draft. Explicitly publish it afterwards so
+          # unauthenticated clients can resolve /releases/latest and /releases/tags/latest.
+          gh release edit latest --draft=false --latest
+          IS_DRAFT="$(gh release view latest --json isDraft --jq '.isDraft')"
+          if [ "$IS_DRAFT" != "false" ]; then
+            echo "::error::The Notchy release was not published; the in-app updater cannot see draft releases."
+            exit 1
+          fi
 
       - name: Explain unpublished test build
         if: github.event_name != 'pull_request' && steps.signing.outputs.release_ready != 'true'

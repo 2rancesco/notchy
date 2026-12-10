@@ -297,7 +297,7 @@ class AppUpdater(
     }
 
     private companion object {
-        const val RELEASE_API = "https://api.github.com/repos/2rancesco/notchy/releases/tags/latest"
+        const val RELEASE_API = "https://api.github.com/repos/2rancesco/notchy/releases/latest"
         const val UPDATE_METADATA = "notchy-update.json"
         const val APK_ASSET = "notchy.apk"
         const val APK_MIME = "application/vnd.android.package-archive"
