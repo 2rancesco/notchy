@@ -88,7 +88,7 @@ class IslandRenderer(
     private val density = context.resources.displayMetrics.density
 
     // Compact views.
-    private val compactArt = artView(radiusFraction = 0.3f)
+    private val compactArt = artView(radiusFraction = 0.18f)
     private val compactLogo = logoView()
     private val compactWave = WaveformView(context)
     private val compactRing = ProgressRingView(context)
@@ -456,15 +456,15 @@ class IslandRenderer(
      * Expanded content wraps around the camera: the column that spans the middle starts just
      * below it, while views at the sides sit beside it.
      */
-    private fun cameraClearance(g: NotchGeometry) =
-        if (iosLayout() || !g.isPortrait) 0 else (g.compactHeight - g.expandedMargin + dp(2)).toInt().coerceAtLeast(0)
+    private fun cameraClearance(g: NotchGeometry, content: IslandContent? = null) =
+        if (iosLayout(content) || !g.isPortrait) 0 else (g.compactHeight - g.expandedMargin + dp(2)).toInt().coerceAtLeast(0)
 
     /** iOS look: the whole card (art, icons and text) starts below a black area around the camera. */
-    private fun iosLayout() = Tweaks.b("style_ios")
+    private fun iosLayout(content: IslandContent? = null) = content !is IslandContent.Controls
 
     /** Extra space above an expanded card in the iOS look; the island adds it to its top padding. */
-    fun expandedTopInset(g: NotchGeometry): Int =
-        if (iosLayout() && g.isPortrait) (g.compactHeight - g.expandedMargin + dp(2)).toInt().coerceAtLeast(0) else 0
+    fun expandedTopInset(g: NotchGeometry, content: IslandContent? = null): Int =
+        if (iosLayout(content) && g.isPortrait) (g.compactHeight - g.expandedMargin + dp(2)).toInt().coerceAtLeast(0) else 0
 
     /** Top margin that vertically centres a view of [height] on the camera. */
     private fun besideCamera(g: NotchGeometry, height: Int) =
@@ -502,9 +502,11 @@ class IslandRenderer(
             frame.layoutParams = FrameLayout.LayoutParams(MATCH, WRAP)
             frame.clipToOutline = true
             frame.outlineProvider = roundedOutline(dp(22).toFloat())
+            art.outlineProvider = roundedOutline(dp(9).toFloat())
             frame.addView(root, FrameLayout.LayoutParams(MATCH, WRAP))
             waveformSlot.addView(wave)
-            playPause.setBackgroundResource(R.drawable.island_button_bg)
+            // iOS transport controls are glyphs on the black surface, not filled buttons.
+            listOf(previous, playPause, next).forEach { it.background = null }
             playPause.imageTintList = ColorStateList.valueOf(Color.WHITE)
             playPause.setOnClickListener {
                 val m = bound ?: return@setOnClickListener
@@ -543,26 +545,30 @@ class IslandRenderer(
             bound = m
 
             val pad = g.expandedMargin.toInt()
-            val top = pad + expandedTopInset(g)
+            val top = pad + expandedTopInset(g, m)
             (frame.layoutParams as FrameLayout.LayoutParams).setMargins(-pad, -top, -pad, -pad)
             (root.layoutParams as FrameLayout.LayoutParams).setMargins(pad, top, pad, pad)
-            textColumn.setPadding(0, cameraClearance(g), 0, 0)
+            textColumn.setPadding(0, cameraClearance(g, m), 0, 0)
             waveformSlot.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 topMargin = besideCamera(g, dp(18))
             }
 
             val accent = accentFor(m.art)
-            val tone = ColorUtils.blendARGB(Color.BLACK, accent, 0.24f)
-            frame.background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(ColorUtils.blendARGB(tone, Color.WHITE, 0.08f), tone, 0xFF08090D.toInt()),
-            ).apply { cornerRadius = dp(22).toFloat() }
+            // The Dynamic Island stays black; album colours belong to the artwork/waveform.
+            frame.background = GradientDrawable().apply {
+                cornerRadius = dp(22).toFloat()
+                setColor(Color.BLACK)
+            }
 
+            val showArtwork = Tweaks.b("media_artwork") && m.art != null
+            textColumn.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                marginStart = if (showArtwork) dp(12) else 0
+            }
             val showTrack = {
                 title.text = m.title
                 artist.text = m.artist
                 art.setImageBitmap(m.art)
-                art.visibility = if (Tweaks.b("media_artwork") && m.art != null) View.VISIBLE else View.GONE
+                art.visibility = if (showArtwork) View.VISIBLE else View.GONE
             }
             if (trackChanged && root.isShown) textColumn.replaceContent(showTrack) else showTrack()
 
@@ -570,6 +576,9 @@ class IslandRenderer(
             wave.playing = m.isPlaying
             waveformSlot.visibility = if (m.isPlaying) View.VISIBLE else View.INVISIBLE
             playPause.setImageResource(if (m.isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
+            playPause.contentDescription = if (m.isPlaying) "Pause" else "Play"
+            previous.contentDescription = "Previous track"
+            next.contentDescription = "Next track"
             next.isEnabled = m.canSkipNext
             next.alpha = if (m.canSkipNext) 1f else 0.4f
             previous.isEnabled = m.canSkipPrevious
@@ -577,6 +586,7 @@ class IslandRenderer(
 
             seekRow.visibility = if (Tweaks.b("media_progress") && m.durationMs > 0) View.VISIBLE else View.GONE
             seek.isEnabled = m.canSeek
+            seek.alpha = if (m.canSeek) 1f else 0.55f
             seek.max = (m.durationMs / 1000L).toInt().coerceAtLeast(1)
             updatePosition()
             restartTicker()
@@ -640,7 +650,7 @@ class IslandRenderer(
             } else {
                 logo.showLogo(o.logo, accent, o.logoTinted)
             }
-            textColumn.setPadding(0, cameraClearance(g), 0, 0)
+            textColumn.setPadding(0, cameraClearance(g, o), 0, 0)
             title.text = o.title
             text.text = o.text.ifBlank {
                 if (o.isCall) context.getString(if (o.isIncomingCall) R.string.call_incoming else R.string.call_active) else ""
@@ -749,7 +759,7 @@ class IslandRenderer(
                 batteryBar.progressTintList = ColorStateList.valueOf(tint)
             }
 
-            root.setPadding(dp(16), cameraClearance(g), dp(16), dp(16))
+            root.setPadding(dp(16), cameraClearance(g, device), dp(16), dp(16))
             if (lastAddress != device.address) {
                 lastAddress = device.address
                 icon.alpha = 0.45f
@@ -840,8 +850,8 @@ class IslandRenderer(
             } else {
                 icon.showLogo(p.logo, readableAccent(p.accentColor))
             }
-            val clearance = cameraClearance(g)
-            val cameraInset = expandedTopInset(g)
+            val clearance = cameraClearance(g, p)
+            val cameraInset = expandedTopInset(g, p)
             content.setPadding(0, cameraInset, 0, 0)
             textColumn.setPadding(0, clearance, 0, 0)
             // Overlay the live clock in the camera's upper-right corner. Size it to the
@@ -1016,7 +1026,7 @@ class IslandRenderer(
         }
 
         fun bind(c: IslandContent.Controls, g: NotchGeometry): View {
-            root.setPadding(0, cameraClearance(g), 0, 0)
+            root.setPadding(0, cameraClearance(g, c), 0, 0)
             dropHint.visibility = if (c.dropTarget) View.VISIBLE else View.GONE
             shelfRow.visibility = if (c.shelf.isEmpty()) View.GONE else View.VISIBLE
             bindShelf(c.shelf)

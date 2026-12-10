@@ -13,8 +13,8 @@
 
         <ImageView
             android:id="@+id/art"
-            android:layout_width="58dp"
-            android:layout_height="58dp"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
             android:background="@drawable/island_art_placeholder"
             android:clipToOutline="true"
             android:importantForAccessibility="no"
@@ -24,8 +24,8 @@
             android:id="@+id/textColumn"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="14dp"
-            android:layout_marginEnd="10dp"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="8dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -56,7 +56,7 @@
         android:id="@+id/seekRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
+        android:layout_marginTop="12dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -69,7 +69,7 @@
         <SeekBar
             android:id="@+id/seek"
             android:layout_width="0dp"
-            android:layout_height="22dp"
+            android:layout_height="20dp"
             android:layout_weight="1"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
@@ -87,7 +87,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:gravity="center"
         android:orientation="horizontal">
 

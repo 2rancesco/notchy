@@ -350,7 +350,7 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         val g = geometry ?: return
         val m = g.expandedMargin.toInt()
         val peekGutters = primary is IslandContent.Peek && !(primary as IslandContent.Peek).compact
-        expandedSlot.setPadding(m, m + if (peekGutters) 0 else renderer.expandedTopInset(g), m, m)
+        expandedSlot.setPadding(m, m + if (peekGutters) 0 else renderer.expandedTopInset(g, expandedContent()), m, m)
         // With nothing to show, keep the old views so they fade out with the shrinking pill.
         val p = primary ?: run {
             renderer.resetStatusAnimations()
@@ -829,16 +829,22 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
                 fillPaint.alpha = (alpha * opacity * Color.alpha(custom)).toInt().coerceIn(0, 255)
             }
             else -> {
-                path.computeBounds(fillBounds, true)
-                val bottom = fillBounds.bottom.coerceAtLeast(fillBounds.top + 1f)
-                fillPaint.shader = LinearGradient(
-                    0f, fillBounds.top, 0f, bottom,
-                    intArrayOf(0xFF252832.toInt(), 0xFF090A0E.toInt(), 0xFF171920.toInt()),
-                    floatArrayOf(0f, 0.58f, 1f),
-                    Shader.TileMode.CLAMP,
-                )
-                fillPaint.color = Color.WHITE
-                fillPaint.alpha = (alpha * opacity * 255f).toInt().coerceIn(0, 255)
+                if (content is IslandContent.Controls) {
+                    path.computeBounds(fillBounds, true)
+                    val bottom = fillBounds.bottom.coerceAtLeast(fillBounds.top + 1f)
+                    fillPaint.shader = LinearGradient(
+                        0f, fillBounds.top, 0f, bottom,
+                        intArrayOf(0xFF252832.toInt(), 0xFF090A0E.toInt(), 0xFF171920.toInt()),
+                        floatArrayOf(0f, 0.58f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                    fillPaint.color = Color.WHITE
+                    fillPaint.alpha = (alpha * opacity * 255f).toInt().coerceIn(0, 255)
+                } else {
+                    fillPaint.shader = null
+                    fillPaint.color = Color.BLACK
+                    fillPaint.alpha = (alpha * opacity * 255f).toInt().coerceIn(0, 255)
+                }
             }
         }
         canvas.drawPath(path, fillPaint)

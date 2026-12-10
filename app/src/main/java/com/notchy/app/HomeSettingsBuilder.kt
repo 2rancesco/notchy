@@ -1,5 +1,6 @@
 package com.notchy.app
 
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -444,6 +445,13 @@ class HomeSettingsBuilder(
         val toggle = MaterialSwitch(activity).apply {
             isChecked = Tweaks.b(def.key)
             contentDescription = def.title
+            if (def.group == "Music & media") {
+                thumbTintList = ColorStateList.valueOf(Color.WHITE)
+                trackTintList = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf(-android.R.attr.state_checked)),
+                    intArrayOf(0xFF34C759.toInt(), 0xFF787880.toInt()),
+                )
+            }
             setOnCheckedChangeListener { _, checked ->
                 Tweaks.put(def.key, checked)
                 updateDependencies()

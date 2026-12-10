@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.PendingIntent
 import android.app.RemoteInput
 import android.content.ActivityNotFoundException
+import android.content.res.ColorStateList
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -319,6 +320,11 @@ class MainActivity : AppCompatActivity() {
             prefs.showMedia = checked
             binding.mediaSettingsGroup.visibility = if (checked) View.VISIBLE else View.GONE
         }
+        binding.switchMedia.thumbTintList = ColorStateList.valueOf(Color.WHITE)
+        binding.switchMedia.trackTintList = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf(-android.R.attr.state_checked)),
+            intArrayOf(0xFF34C759.toInt(), 0xFF787880.toInt()),
+        )
         binding.mediaSettingsGroup.visibility = if (prefs.showMedia) View.VISIBLE else View.GONE
         bind(binding.switchNotifications, prefs.showNotifications) { prefs.showNotifications = it }
         bind(binding.switchOngoing, prefs.showOngoing) { prefs.showOngoing = it }

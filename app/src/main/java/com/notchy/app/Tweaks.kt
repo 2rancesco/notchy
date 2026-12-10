@@ -59,7 +59,7 @@ object Tweaks {
 
     val defs: List<Def> = listOf(
         // --- Look ---
-        ch("island_fill_mode", LOOK, "Background style", 0, listOf("Glossy charcoal", "Soft activity tint", "Custom colour")),
+        ch("island_fill_mode", LOOK, "Background style", 0, listOf("iOS black", "Soft activity tint", "Custom colour")),
         col("island_color", LOOK, "Background colour", 0xFF000000.toInt()),
         sl("island_opacity", LOOK, "Background opacity", 100f, 0f, 100f, 1f, "%"),
         ch("keyline_mode", OUTLINE, "Border style", 0, listOf("Auto (dark mode only)", "Always, content colour", "Off", "Always, custom colour")),
