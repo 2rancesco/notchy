@@ -91,12 +91,18 @@ class HomeTestingBuilder(
                     orientation = LinearLayout.HORIZONTAL
                     isBaselineAligned = false
                 }
-                scenarios.forEachIndexed { column, scenario ->
-                    row.addView(tile(row, scenario, tintIndex++), tileParams(column))
-                }
-                if (scenarios.size < COLUMNS) {
-                    repeat(COLUMNS - scenarios.size) {
-                        row.addView(View(activity), tileParams(COLUMNS - 1))
+                if (scenarios.size == 1) {
+                    // A category with one event (for example Calls) uses the full card width.
+                    row.addView(
+                        tile(row, scenarios.single(), tintIndex++),
+                        LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ),
+                    )
+                } else {
+                    scenarios.forEachIndexed { column, scenario ->
+                        row.addView(tile(row, scenario, tintIndex++), tileParams(column))
                     }
                 }
                 rows.addView(row, rowParams(bottom = 8))
