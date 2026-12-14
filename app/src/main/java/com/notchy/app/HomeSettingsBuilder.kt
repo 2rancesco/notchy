@@ -440,7 +440,7 @@ class HomeSettingsBuilder(
 
     private fun createGroupCard(): MaterialCardView {
         return MaterialCardView(activity).apply {
-            radius = dp(25).toFloat()
+            radius = dp(28).toFloat()
             cardElevation = 0f
             strokeWidth = 0
             useCompatPadding = false

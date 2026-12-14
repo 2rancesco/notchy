@@ -217,7 +217,23 @@ object IslandStore {
         enqueueTransient(content, content.duration())
     }
 
-    /** Swipe up on a peek: clear it and every peek waiting behind it. */
+    /** Swipe up on a notification: dismiss only that preview and preserve the queue. */
+    fun dismissPeek(notificationKey: String) {
+        val testPeek = testTransient as? IslandContent.Peek
+        if (testPeek?.notificationKey == notificationKey) {
+            clearTestPreviews()
+            return
+        }
+
+        transientQueue.removeAll {
+            (it.content as? IslandContent.Peek)?.notificationKey == notificationKey
+        }
+        if ((currentTransient as? IslandContent.Peek)?.notificationKey == notificationKey) {
+            dismissTransient()
+        }
+    }
+
+    /** Clears all queued notification previews when a caller explicitly requests it. */
     fun dismissAllPeeks() {
         transientQueue.removeAll { it.content is IslandContent.Peek }
         if (currentTransient is IslandContent.Peek) dismissTransient()

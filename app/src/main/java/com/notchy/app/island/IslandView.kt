@@ -297,12 +297,42 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         }
     })
 
+    /** Prevent a completed swipe from triggering the tap underneath it. */
+    private var swipeConsumed = false
+
     private val swipeDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: MotionEvent): Boolean {
+            swipeConsumed = false
+            return true
+        }
+
+        // A deliberate drag should work even when it is too slow to count as a fling.
+        override fun onScroll(
+            e1: MotionEvent?,
+            e2: MotionEvent,
+            distanceX: Float,
+            distanceY: Float,
+        ): Boolean {
+            if (swipeConsumed) return true
+            val start = e1 ?: return false
+            val dx = e2.x - start.x
+            val dy = e2.y - start.y
+            if (abs(dy) < dp(56f) || abs(dy) <= abs(dx) * 1.25f) return false
+
+            swipeConsumed = true
+            if (dy < 0f) onSwipeUp() else onSwipeDown()
+            return true
+        }
+
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+            if (swipeConsumed) return true
             if (abs(velocityX) > abs(velocityY) * 1.5f && abs(velocityX) > dp(400f)) {
-                return onSwipeSideways(towardsLeft = velocityX < 0)
+                val handled = onSwipeSideways(towardsLeft = velocityX < 0)
+                swipeConsumed = handled
+                return handled
             }
             if (abs(velocityY) < abs(velocityX) * 1.5f || abs(velocityY) < dp(400f)) return false
+            swipeConsumed = true
             if (velocityY < 0) onSwipeUp() else onSwipeDown()
             return true
         }
@@ -1101,7 +1131,10 @@ class IslandView(context: Context, private val host: Host) : FrameLayout(context
         val p = primary
         when {
             renderer.isComposing -> renderer.cancelCompose()
-            p is IslandContent.Peek -> IslandStore.dismissAllPeeks()
+            p is IslandContent.Peek -> {
+                performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                IslandStore.dismissPeek(p.notificationKey)
+            }
             p is IslandContent.Controls -> IslandStore.dismissTransient()
             mode == Mode.EXPANDED -> collapse()
             mode == Mode.COMPACT && p.isTransient() -> IslandStore.dismissTransient()
