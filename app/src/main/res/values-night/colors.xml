@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Dark lavender palette based on Dynamic Island v1.7.1. -->
-    <color name="notchy_primary">#FF66B0FF</color>
-    <color name="notchy_on_primary">#FF001D37</color>
-    <color name="notchy_primary_container">#FF003A70</color>
-    <color name="notchy_on_primary_container">#FFD4E7FF</color>
-    <color name="notchy_secondary">#FF5DD8C2</color>
-    <color name="notchy_on_secondary">#FF00382F</color>
-    <color name="notchy_secondary_container">#FF004D40</color>
-    <color name="notchy_on_secondary_container">#FFB0F3E2</color>
-    <color name="notchy_tertiary">#FFC7A6FF</color>
-    <color name="notchy_on_tertiary">#FF30105B</color>
-    <color name="notchy_tertiary_container">#FF4A257D</color>
-    <color name="notchy_on_tertiary_container">#FFE8DDFF</color>
+    <color name="notchy_primary">#FF9DB8FF</color>
+    <color name="notchy_on_primary">#FF10245A</color>
+    <color name="notchy_primary_container">#FF233F8B</color>
+    <color name="notchy_on_primary_container">#FFDEE5FF</color>
+    <color name="notchy_secondary">#FF7DD5B2</color>
+    <color name="notchy_on_secondary">#FF063B2D</color>
+    <color name="notchy_secondary_container">#FF15533F</color>
+    <color name="notchy_on_secondary_container">#FFCAF2D8</color>
+    <color name="notchy_tertiary">#FFFFC66D</color>
+    <color name="notchy_on_tertiary">#FF442700</color>
+    <color name="notchy_tertiary_container">#FF664000</color>
+    <color name="notchy_on_tertiary_container">#FFFFE5B8</color>
     <color name="notchy_background">#FF16151B</color>
     <color name="notchy_surface">#FF27262D</color>
     <color name="notchy_surface_variant">#FF35343D</color>
@@ -37,4 +37,6 @@
     <color name="ios_fill">#FF2C2C2E</color>
     <color name="ios_label">#FFFFFFFF</color>
     <color name="ios_secondary_label">#FF98989D</color>
+    <color name="notchy_page_bg">#FF161C27</color>
+    <color name="notchy_group_bg">#FF252D3A</color>
 </resources>
