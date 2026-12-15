@@ -50,9 +50,9 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="12dp"
                     android:layout_marginEnd="12dp"
-                    android:layout_marginBottom="4dp"
+                    android:layout_marginBottom="8dp"
                     android:text="@string/app_name"
-                    android:textAppearance="?attr/textAppearanceHeadlineMedium"
+                    android:textAppearance="?attr/textAppearanceHeadlineLarge"
                     android:textColor="?attr/colorOnSurface" />
 
                 <TextView
@@ -67,7 +67,7 @@
 
                 <!-- Island on / off -->
                 <com.google.android.material.card.MaterialCardView
-                    style="@style/Widget.Notchy.Card"
+                    style="@style/Widget.Notchy.HeroCard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="14dp">
@@ -77,11 +77,11 @@
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:padding="20dp">
+                        android:padding="24dp">
 
                         <ImageView
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
+                            android:layout_width="56dp"
+                            android:layout_height="56dp"
                             android:background="@drawable/bg_icon_circle"
                             android:importantForAccessibility="no"
                             android:padding="12dp"
@@ -100,15 +100,15 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:text="@string/island_switch_title"
-                                android:textAppearance="?attr/textAppearanceTitleMedium" />
+                                android:textAppearance="?attr/textAppearanceTitleLarge" />
 
                             <TextView
                                 android:id="@+id/islandStatus"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:text="@string/island_switch_on"
-                                android:textAppearance="?attr/textAppearanceBodySmall"
-                                android:textColor="?attr/colorOnSurfaceVariant" />
+                                android:textAppearance="?attr/textAppearanceBodyMedium"
+                                android:textColor="?attr/colorOnPrimaryContainer" />
                         </LinearLayout>
 
                         <com.google.android.material.materialswitch.MaterialSwitch
