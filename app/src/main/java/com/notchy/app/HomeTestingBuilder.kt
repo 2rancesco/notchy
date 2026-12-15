@@ -48,10 +48,10 @@ class HomeTestingBuilder(
     private lateinit var stopButton: MaterialButton
 
     private val tileColors = listOf(
-        0xFF0A84FF.toInt(), // blue
-        0xFF00A88F.toInt(), // teal
-        0xFF8A5CF6.toInt(), // purple
-        0xFFFF9500.toInt(), // orange
+        0xFF2457D6.toInt(), // route
+        0xFF187A62.toInt(), // ready
+        0xFFB36A00.toInt(), // attention
+        0xFF2457D6.toInt(), // route
     )
 
     private val groups = listOf(
@@ -185,6 +185,6 @@ class HomeTestingBuilder(
     private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
 
     private companion object {
-        const val COLUMNS = 2
+        const val COLUMNS = 1
     }
 }
