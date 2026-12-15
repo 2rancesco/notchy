@@ -73,4 +73,11 @@
         <item name="shapeAppearance">@style/ShapeAppearance.Notchy.Group</item>
         <item name="cardElevation">0dp</item>
     </style>
+
+    <!-- A single tonal hero surface keeps the most important control easy to find. -->
+    <style name="Widget.Notchy.HeroCard" parent="Widget.Material3.CardView.Filled">
+        <item name="cardBackgroundColor">?attr/colorPrimaryContainer</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Notchy.Group</item>
+        <item name="cardElevation">0dp</item>
+    </style>
 </resources>
