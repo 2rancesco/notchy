@@ -1,0 +1,28 @@
+{
+  "platform": "android",
+  "direction": "route-signage",
+  "thesis": "Show the next setup step clearly, then make each live event readable at a glance.",
+  "principles": [
+    "Material 3 native surfaces",
+    "Fast setup and cutout calibration",
+    "Clear required versus optional access",
+    "Short event labels and full-width previews",
+    "Preserve user control and live overlay geometry"
+  ],
+  "palette": {
+    "route": "blue",
+    "ready": "green",
+    "attention": "amber"
+  },
+  "navigation": [
+    "Setup",
+    "Island",
+    "Live",
+    "Settings"
+  ],
+  "seed": null,
+  "review": {
+    "nativeScreenshots": "unavailable: Android SDK/device not present",
+    "engine": "unavailable: checksum verification refused"
+  }
+}
