@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Notchy</string>
-    <string name="tagline">A live island around your camera. Set it up, make it yours, and try every feature.</string>
+    <string name="tagline">Get access, align the cutout, then preview your events.</string>
 
     <string name="accessibility_service_label">Notchy island</string>
     <string name="accessibility_service_description">Draws the Notchy island around your camera, above the status bar. Notchy also checks which app is open, whether the status bar is showing and where its icons are, so it can hide in excluded and fullscreen apps and avoid covering status icons. It never reads what\'s inside other apps.</string>
 
-    <string name="setup_title">Permissions</string>
+    <string name="setup_title">Required access</string>
     <string name="perm_accessibility">Island overlay</string>
     <string name="perm_accessibility_desc">Accessibility permission, used only to draw above the status bar and to hide in fullscreen and excluded apps. Notchy never reads what\'s inside other apps.</string>
     <string name="perm_notifications">Notification access</string>
@@ -38,8 +38,8 @@
     <string name="hide_content_locked">Hide notification content when locked</string>
     <string name="new_notification">New notification</string>
 
-    <string name="position_title">Position</string>
-    <string name="position_desc">Line the island up with your camera. It appears while you drag.</string>
+    <string name="position_title">Cutout calibration</string>
+    <string name="position_desc">Align the pill with your camera cutout. The preview updates as you adjust it.</string>
     <string name="offset_x">Horizontal</string>
     <string name="offset_y">Vertical</string>
     <string name="size">Size</string>

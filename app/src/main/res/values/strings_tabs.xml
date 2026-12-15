@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tab_home">Home</string>
+    <string name="tab_home">Setup</string>
     <string name="tab_island">Island</string>
-    <string name="tab_test">Try it</string>
+    <string name="tab_test">Live</string>
     <string name="tab_advanced">Settings</string>
 
     <string name="island_page_title">Island</string>
-    <string name="island_page_subtitle">Manage media, device events, position and app behaviour.</string>
+    <string name="island_page_subtitle">Choose which events appear and how the island responds.</string>
     <string name="island_section_device">Device events</string>
     <string name="island_section_visibility">Visibility</string>
     <string name="island_switch_title">Dynamic island</string>
     <string name="island_switch_on">On: the island is shown at the camera</string>
     <string name="island_switch_off">Off: the island is hidden everywhere</string>
 
-    <string name="test_tab_subtitle">Preview each feature on the real island. Choose a category, start an example, then tap, swipe or hold the island to try it.</string>
-    <string name="test_island_off">The island is off. Turn it on in the Home tab first.</string>
+    <string name="test_tab_subtitle">Choose an event to preview it on the island. Tap, swipe or hold the pill to explore each interaction.</string>
+    <string name="test_island_off">Island is off. Turn it on in Setup to preview events.</string>
 
     <string name="test_caption_media">Player card with cover, progress and controls</string>
     <string name="test_caption_notification">A quick notification peek</string>

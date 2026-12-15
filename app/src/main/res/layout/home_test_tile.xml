@@ -2,8 +2,8 @@
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     style="@style/Widget.Notchy.Card"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:minHeight="88dp"
+    android:layout_height="wrap_content"
+    android:minHeight="72dp"
     android:clickable="true"
     android:focusable="true">
 

@@ -62,10 +62,10 @@
         <item name="fontFamily">@font/google_sans_flex_medium</item>
     </style>
 
-    <!-- Pixel-style grouped container: big 28dp corners, tonal fill, no outline or shadow. -->
+    <!-- Compact route panels keep controls grouped without oversized card chrome. -->
     <style name="ShapeAppearance.Notchy.Group" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">28dp</item>
+        <item name="cornerSize">18dp</item>
     </style>
 
     <style name="Widget.Notchy.Card" parent="Widget.Material3.CardView.Filled">

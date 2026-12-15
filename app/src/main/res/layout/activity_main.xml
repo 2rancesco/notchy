@@ -38,7 +38,7 @@
             android:paddingEnd="16dp"
             android:paddingBottom="24dp">
 
-            <!-- Tab 1: Home -->
+            <!-- Setup and calibration -->
             <LinearLayout
                 android:id="@+id/pageHome"
                 android:layout_width="match_parent"
@@ -272,6 +272,91 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+<com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Notchy.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/position_title"
+                        android:textAppearance="?attr/textAppearanceTitleMedium"
+                    android:textColor="?attr/colorPrimary" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/resetPosition"
+                        style="@style/Widget.Material3Expressive.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/reset" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/position_desc"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+
+                <TextView
+                    style="@style/SliderLabel"
+                    android:text="@string/offset_x" />
+
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/sliderX"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:stepSize="1"
+                    android:value="0"
+                    android:valueFrom="-40"
+                    android:valueTo="40"
+                    app:labelBehavior="gone" />
+
+                <TextView
+                    style="@style/SliderLabel"
+                    android:text="@string/offset_y" />
+
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/sliderY"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:stepSize="0.5"
+                    android:value="0"
+                    android:valueFrom="-20"
+                    android:valueTo="20"
+                    app:labelBehavior="gone" />
+
+                <TextView
+                    style="@style/SliderLabel"
+                    android:text="@string/size" />
+
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/sliderSize"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:stepSize="5"
+                    android:value="100"
+                    android:valueFrom="70"
+                    android:valueTo="150"
+                    app:labelBehavior="gone" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- App updates -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.Notchy.Card"
@@ -343,7 +428,7 @@
         </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
-            <!-- Tab 2: Island -->
+            <!-- Island behavior -->
             <LinearLayout
                 android:id="@+id/pageIsland"
                 android:layout_width="match_parent"
@@ -500,91 +585,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Position -->
-        <com.google.android.material.card.MaterialCardView
-            style="@style/Widget.Notchy.Card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="18dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/position_title"
-                        android:textAppearance="?attr/textAppearanceTitleMedium"
-                    android:textColor="?attr/colorPrimary" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/resetPosition"
-                        style="@style/Widget.Material3Expressive.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/reset" />
-                </LinearLayout>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/position_desc"
-                    android:textAppearance="?attr/textAppearanceBodySmall"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
-
-                <TextView
-                    style="@style/SliderLabel"
-                    android:text="@string/offset_x" />
-
-                <com.google.android.material.slider.Slider
-                    android:id="@+id/sliderX"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:stepSize="1"
-                    android:value="0"
-                    android:valueFrom="-40"
-                    android:valueTo="40"
-                    app:labelBehavior="gone" />
-
-                <TextView
-                    style="@style/SliderLabel"
-                    android:text="@string/offset_y" />
-
-                <com.google.android.material.slider.Slider
-                    android:id="@+id/sliderY"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:stepSize="0.5"
-                    android:value="0"
-                    android:valueFrom="-20"
-                    android:valueTo="20"
-                    app:labelBehavior="gone" />
-
-                <TextView
-                    style="@style/SliderLabel"
-                    android:text="@string/size" />
-
-                <com.google.android.material.slider.Slider
-                    android:id="@+id/sliderSize"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:stepSize="5"
-                    android:value="100"
-                    android:valueFrom="70"
-                    android:valueTo="150"
-                    app:labelBehavior="gone" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
 
         <!-- Island apps -->
         <com.google.android.material.card.MaterialCardView
@@ -690,7 +691,7 @@
         </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
-            <!-- Tab 3: Try it -->
+            <!-- Live event previews -->
             <LinearLayout
                 android:id="@+id/pageTest"
                 android:layout_width="match_parent"
@@ -725,7 +726,7 @@
                     android:orientation="vertical" />
             </LinearLayout>
 
-            <!-- Tab 4: Advanced -->
+            <!-- Settings -->
             <LinearLayout
                 android:id="@+id/pageAdvanced"
                 android:layout_width="match_parent"
