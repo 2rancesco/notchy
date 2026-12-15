@@ -82,11 +82,11 @@
                         <ImageView
                             android:layout_width="56dp"
                             android:layout_height="56dp"
-                            android:background="@drawable/bg_icon_circle"
+                            android:background="?attr/colorSurface"
                             android:importantForAccessibility="no"
                             android:padding="12dp"
                             android:src="@drawable/ic_power"
-                            app:tint="?attr/colorOnPrimaryContainer" />
+                            app:tint="?attr/colorPrimary" />
 
                         <LinearLayout
                             android:layout_width="0dp"
