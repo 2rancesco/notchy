@@ -41,6 +41,4 @@
     <color name="ios_fill">#FFE5E5EA</color>
     <color name="ios_label">#FF000000</color>
     <color name="ios_secondary_label">#FF8E8E93</color>
-    <color name="notchy_page_bg">#FFF3F5F9</color>
-    <color name="notchy_group_bg">#FFFFFFFF</color>
 </resources>
